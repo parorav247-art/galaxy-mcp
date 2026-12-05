@@ -48,8 +48,9 @@ button.link{background:none;color:var(--accent);padding:0;font-weight:500;font-s
   <h2>Ask Galaxy</h2>
   <div class="card">
     <form id="ask"><textarea id="qtext" placeholder="What's for dinner Thursday? Who has pickup Friday?" maxlength="1000" required></textarea>
-    <div class="row"><span class="meta">Answers come back here, usually within 20 minutes.</span><button>Ask</button></div></form>
+    <div class="row"><span class="meta">If the plan has it, you'll see it right away. Anything else, Galaxy answers within about 20 minutes.</span><button>Ask</button></div></form>
   </div>
+  <div id="found" hidden></div>
   <div id="qs"></div>
   <div id="foryou-wrap"><h2>For you</h2><div id="foryou"></div></div>
   <h2>This week</h2>
@@ -86,8 +87,8 @@ function postCard(p){
 
 async function load(){
   const [{data: posts, error}, {data: qs}] = await Promise.all([
-    db.from("feed_posts").select("id,agent,kind,topic,posted_at,tile,body,for_vinod").order("posted_at", {ascending:false}).limit(40),
-    db.from("feed_responses").select("id,value,created_at,answer,answered_at").eq("action", "question").order("created_at", {ascending:false}).limit(10)]);
+    db.from("feed_posts").select("id,agent,kind,topic,posted_at,tile,body,for_vinod").neq("kind", "info").order("posted_at", {ascending:false}).limit(40),
+    db.from("feed_responses").select("id,action,value,created_at,answer,answered_at").in("action", ["question", "question-found"]).order("created_at", {ascending:false}).limit(10)]);
   if (error){ $("#feed").replaceChildren(el("div", "empty", "Couldn't load: " + error.message)); return; }
   const seen = new Set(), list = (posts || []).filter(p => !seen.has((p.tile||{}).big) && seen.add((p.tile||{}).big));
   const you = list.filter(p => p.for_vinod);
@@ -98,7 +99,7 @@ async function load(){
   $("#qs").replaceChildren(...(qs || []).map(q => {
     const c = el("div", "card"); c.append(el("div", "q", q.value));
     c.append(q.answer ? el("div", "a", q.answer) : el("div", "wait", "Galaxy is looking into it…"));
-    c.append(el("div", "foot", "asked " + ago(q.created_at) + (q.answered_at ? " · answered " + ago(q.answered_at) : "")));
+    c.append(el("div", "foot", "asked " + ago(q.created_at) + (q.action === "question-found" ? " · found in the plan right away" : q.answered_at ? " · answered " + ago(q.answered_at) : "")));
     return c;
   }));
 }
@@ -124,11 +125,30 @@ $("#f").addEventListener("submit", async e => {
   const {error} = await db.auth.signInWithOtp({email: $("#email").value.trim(), options: {shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname}});
   $("#msg").textContent = error ? "That email isn't set up for Galaxy." : "Check your email for the link.";
 });
+async function sendQ(v, action, answer){
+  const row = {action, value: v, asked_by: me.email.toLowerCase()};
+  if (answer){ row.answer = answer; row.answered_at = new Date().toISOString(); row.answered_by = "instant"; }
+  const {error} = await db.from("feed_responses").insert(row);
+  if (error){ alert("That didn't send: " + error.message); return false; }
+  return true;
+}
 $("#ask").addEventListener("submit", async e => {
   e.preventDefault();
   const v = $("#qtext").value.trim(); if (!v || !me) return;
-  const {error} = await db.from("feed_responses").insert({action: "question", value: v, asked_by: me.email.toLowerCase()});
-  if (error){ alert("That didn't send: " + error.message); return; }
+  const box = $("#found"); box.hidden = false; box.replaceChildren(el("div", "wait", "Looking…"));
+  const {data: hits} = await db.rpc("pool_search", {q: v});
+  const good = (hits || []).filter(h => h.every_word);
+  if (!good.length){                                   // nothing written down yet: Genie answers
+    await sendQ(v, "question");
+    box.replaceChildren(el("div", "wait", "Nothing in the plan answers that yet, so Galaxy will answer here, usually within 20 minutes."));
+  } else {                                             // show what the plan already says, right away
+    const answer = good.map(h => (h.tile || {}).big + ": " + ((h.tile || {}).sub || "")).join(" — ").slice(0, 1900);
+    await sendQ(v, "question-found", answer);
+    box.replaceChildren(el("div", "eyebrow", "From the plan, right now"), ...good.map(postCard));
+    const more = el("button", "link", "That's not it. Ask Galaxy");
+    more.addEventListener("click", async () => { if (await sendQ(v, "question")){ more.replaceWith(el("div", "wait", "Asked. Galaxy will answer here, usually within 20 minutes.")); load(); } });
+    box.append(more);
+  }
   $("#qtext").value = ""; load();
 });
 $("#out").addEventListener("click", async () => { await db.auth.signOut(); show(null); });

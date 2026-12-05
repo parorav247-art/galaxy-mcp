@@ -7,7 +7,7 @@
 //   so their detail is always taken from the vault copy.
 // - Anything goes wrong or Supabase takes longer than 2.5s: the vault copy is returned untouched, as before.
 // - Her taps and comments are also written to Supabase the moment she makes them (feed_responses).
-// Off switch: remove SUPABASE_KEY in Vercel (or set FEED_SOURCE=vault) and redeploy.
+// SUPABASE_KEY is the SECRET key (server side only). Off switch: remove it in Vercel (or set FEED_SOURCE=vault) and redeploy.
 // Keys come from Vercel environment variables only. This repo is public: never put a key in the code.
 
 const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');

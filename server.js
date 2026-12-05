@@ -3,6 +3,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Octokit } from '@octokit/rest';
+import { familyPage } from './family-page.js';
 import { FEED_PATH, feedFromSupabase, feedText, shownRows, teeInbox } from './feed-supabase.js';
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
@@ -288,6 +289,13 @@ app.use(express.json());
 
 // Health check + OpenAPI schema must be before auth middleware
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+// Vinod's Galaxy page (12/5). Public URL, but it shows nothing until he signs in to Supabase; the database decides
+// what he sees. Uses the PUBLISHABLE key only (SUPABASE_PUBLISHABLE_KEY in Vercel), never the secret one.
+app.get('/family', (req, res) => {
+  res.set('Cache-Control', 'no-store').type('html')
+     .send(familyPage(process.env.SUPABASE_URL || '', process.env.SUPABASE_PUBLISHABLE_KEY || ''));
+});
 
 // Auth middleware — accepts Bearer header OR ?key= query param
 app.use((req, res, next) => {

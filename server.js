@@ -3,6 +3,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Octokit } from '@octokit/rest';
+import { FEED_PATH, feedFromSupabase, feedText, shownRows, teeInbox } from './feed-supabase.js';
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 const GITHUB_OWNER = process.env.GITHUB_OWNER;
@@ -174,6 +175,12 @@ function createMCPServer() {
 
     try {
       if (name === 'read_file') {
+        if (args.path === FEED_PATH && feedFromSupabase()) {      // Supabase feed test (12/4): see feed-supabase.js
+          const rows = shownRows();
+          rows.catch(() => {});
+          const content = await feedText(await getFileContent(args.path), rows);
+          return { content: [{ type: 'text', text: content }] };
+        }
         const content = await getFileContent(args.path);
         return { content: [{ type: 'text', text: content }] };
       }
@@ -260,6 +267,7 @@ function createMCPServer() {
           ? `inbox/${args.filename}.md`
           : `inbox/${timestamp}.md`;
         await writeFileContent(filename, args.content, `vault: inbox entry ${timestamp}`);
+        await teeInbox(args.filename, args.content);              // Supabase feed test: her taps land there instantly too
         return { content: [{ type: 'text', text: `Inbox entry created: ${filename}` }] };
       }
 

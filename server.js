@@ -4,7 +4,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Octokit } from '@octokit/rest';
 import { familyPage } from './family-page.js';
-import { FEED_PATH, feedFromSupabase, feedText, shownRows, teeInbox } from './feed-supabase.js';
+import { FEED_PATH, SUPABASE_FEED_PATH, feedFromSupabase, feedText, shownRows, teeInbox } from './feed-supabase.js';
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 const GITHUB_OWNER = process.env.GITHUB_OWNER;
@@ -176,13 +176,13 @@ function createMCPServer() {
 
     try {
       if (name === 'read_file') {
-        if (args.path === FEED_PATH && feedFromSupabase()) {      // Supabase feed test (12/4): see feed-supabase.js
+        if (feedFromSupabase(args.path)) {      // Supabase version of her feed (12/4, two versions since 12/8): see feed-supabase.js
           const rows = shownRows();
           rows.catch(() => {});
-          const content = await feedText(await getFileContent(args.path), rows);
+          const content = await feedText(await getFileContent(FEED_PATH), rows);
           return { content: [{ type: 'text', text: content }] };
         }
-        const content = await getFileContent(args.path);
+        const content = await getFileContent(args.path === SUPABASE_FEED_PATH ? FEED_PATH : args.path);   // Supabase off: today's copy
         return { content: [{ type: 'text', text: content }] };
       }
 

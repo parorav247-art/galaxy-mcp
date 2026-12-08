@@ -13,7 +13,12 @@
 const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SB_KEY = process.env.SUPABASE_KEY || '';
 export const FEED_PATH = 'outputs/feed/feed.json';
-export const feedFromSupabase = () => Boolean(SB_URL && SB_KEY && process.env.FEED_SOURCE !== 'vault');
+// 12/8 (Priya: "run two versions at the same time"): her page has a switch. feed.json = today's way (the vault, untouched);
+// feed.supabase.json = the Supabase version (no such file: this connector builds it from feed.json + Supabase's picks).
+export const SUPABASE_FEED_PATH = 'outputs/feed/feed.supabase.json';
+export const supabaseOn = () => Boolean(SB_URL && SB_KEY);
+// feed.json itself is laid over only if FEED_SOURCE=supabase is set in Vercel (off by default since 12/8).
+export const feedFromSupabase = (path) => supabaseOn() && (path === SUPABASE_FEED_PATH || (path === FEED_PATH && process.env.FEED_SOURCE === 'supabase'));
 
 async function sb(path, { method = 'GET', body, prefer, timeout = 2500 } = {}) {
   const ctrl = new AbortController();
@@ -72,13 +77,14 @@ export function shownRows() {
 
 // Her taps reach the vault inbox exactly as before; this copies them into feed_responses too. Never throws.
 export async function teeInbox(filename, content) {
-  if (!feedFromSupabase() || !filename) return;
+  if (!supabaseOn() || !filename) return;
   try {
     let rows = [];
     if (filename.startsWith('feedsig-')) {                       // batched views / zooms / "less like this"
       const m = content.match(/```json\n([\s\S]*?)\n```/);
       const ev = m ? JSON.parse(m[1]).events || [] : [];
-      rows = ev.filter(e => e && e.id).map(e => ({ post_id: e.id, action: e.t, created_at: e.at }));
+      const src = m ? JSON.parse(m[1]).src || 'vault' : 'vault';
+      rows = ev.filter(e => e && e.id).map(e => ({ post_id: e.id, action: e.t, created_at: e.at, page: src }));
     } else if (filename.startsWith('feed-')) {                    // a reply, a pick, a done, or her own post
       const aid = content.match(/\*\*Action id:\*\* `([^`]+)`/)?.[1];
       if (!aid) return;
@@ -91,9 +97,15 @@ export async function teeInbox(filename, content) {
         agent: (content.match(/^# 📱 Feed reply — (.+)$/m)?.[1] || '').trim().toLowerCase() || null,
         action: isPost ? 'post' : did.startsWith('🗳️') ? 'pick' : (did.split(':')[0].replace(/[^\p{L} ]/gu, '').trim().toLowerCase() || 'reply'),
         value: (said || did).slice(0, 4000),
+        page: content.match(/\*\*Feed version:\*\* (\w+)/)?.[1] || 'vault',
       }];
     }
-    if (rows.length) await sb('feed_responses', { method: 'POST', body: rows, prefer: 'return=minimal', timeout: 2000 });
+    if (!rows.length) return;
+    try {
+      await sb('feed_responses', { method: 'POST', body: rows, prefer: 'return=minimal', timeout: 2000 });
+    } catch {   // the page column may not exist yet (system/supabase/05-feed-version.sql): save the tap without it
+      await sb('feed_responses', { method: 'POST', body: rows.map(({ page, ...r }) => r), prefer: 'return=minimal', timeout: 2000 });
+    }
   } catch {
     // the vault inbox already has it; Supabase is the extra copy
   }

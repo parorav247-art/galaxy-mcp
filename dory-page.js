@@ -318,6 +318,32 @@ body{font-variant-numeric:tabular-nums}
 
 [data-look=studio] .post>.sec{padding:14px 18px 13px;margin:0 -18px 18px}
 [data-look=studio] .cds,[data-look=studio] .stick{margin-right:-18px;padding-right:18px}
+/* swipe decks (Priya 12/17: long cards -> summary up front + side-scrolling slides) */
+.dsum{padding:0 16px 10px;font-size:13.5px;color:var(--muted)}.dsum b{color:var(--alarm);font-weight:600}
+.dsl{background:var(--panel);padding:16px}
+.tab.flag::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--alarm);margin-left:6px;vertical-align:2px}
+.dsl.cr{border-top:0}.deck .car{align-items:flex-start;overflow-y:hidden;transition:height .25s ease}
+.nw .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nw .deck{margin:12px -12px 0}.nw .dsum{color:inherit;opacity:.85}.nw .dsl{background:var(--nw-cell);color:var(--nw-ink)}
+.nwd .bday{margin:0 0 8px}
+.nr{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;padding:4px 0}
+.nn{font:600 10px var(--body);letter-spacing:.08em;text-transform:uppercase;opacity:.65}
+.nr .c{border-radius:8px;padding:7px 9px;background:var(--cell);font-size:13px}
+.more{margin-top:6px;border:0;background:none;color:var(--muted);font:500 12px var(--body);cursor:pointer;padding:4px 2px}
+tr.hide{display:none}
+.tally{margin:0 0 6px}
+.cap.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.why{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-look=studio] .dsum,[data-look=studio] .nw .deck{padding-left:0;margin-left:0;margin-right:0}
+[data-look=studio] .dsl{border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);background:var(--panel)}
+[data-look=studio] .dsl .nowv{font-size:22px}
+[data-look=studio] .fq .acts{flex-direction:row}[data-look=studio] .fq .acts .opt{flex:1 1 40%}
+[data-look=studio] .nr .c{border-radius:3px}
+[data-look=studio] .nw .big{font-size:30px}[data-look=studio] .stick .st .t{font-size:19px;line-height:1.15}[data-look=studio] .stick .st{min-height:0}
+[data-look=spa] .dsum{text-align:center;padding:0 24px 12px}[data-look=spa] .dsl{border-radius:22px}[data-look=spa] .deck .tabs{padding:0 18px 12px}
+[data-look=spa] .fq .acts .opt{flex:1 1 40%}
+[data-look=modern] .dsl{border-radius:18px;background:var(--tile);box-shadow:inset 0 0 0 1px var(--line)}
+
 /* --- Spa (Priya 12/17): calm and airy. Light serif, soft sage + stone, rounded cards, lots of air, no emoji. --- */
 [data-look=spa]{--display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--body:"Avenir Next","Avenir",-apple-system,system-ui,sans-serif;--wd:300;--track:0;
  --radius:30px;--post-m:0 16px 18px}
@@ -492,8 +518,24 @@ function clock(t){ var m = mins(t), hh = Math.floor(m / 60), mm = m % 60; return
 function toned(parts){ var s = h("span"); (parts || []).forEach(function(p, i){ if (i) s.append(" · "); s.append(h("span", p.tone || "", p.text)); }); return s; }
 function head(tm, lab){ var a = h("article", "post"); if (lab) a.append(h("div", "lab", lab));
   a.append(add(h("div", "hd"), h("div", "av", "🐠"), add(h("div"), h("div", "nm", "Dory"), h("div", "tm", tm || "")))); return a; }
-function foot(a, d){ if (d.caption){ var c = h("div", "cap"); c.append(h("b", null, "Dory "), clean(d.caption)); a.append(c); } if (d.why) a.append(h("div", "why", "Dory · " + d.why)); return a; }
+function foot(a, d){ if (d.caption){ var c = h("div", "cap clamp"); c.append(h("b", null, "Dory "), clean(d.caption)); c.onclick = function(){ c.classList.toggle("clamp"); }; a.append(c); } if (d.why) a.append(h("div", "why", "Dory · " + d.why)); return a; }
 function smsHref(o){ return "sms:" + (o.to || "") + "&body=" + encodeURIComponent(o.body || ""); }
+
+function wire(tabs, car, start){
+  var W = function(){ return car.children[0] ? car.children[0].offsetWidth + 10 : 300; };
+  Array.prototype.forEach.call(tabs.children, function(t, i){ t.onclick = function(){ car.scrollTo({left: i * W(), behavior: "smooth"}); }; });
+  var fit = function(i){ var sl = car.children[i]; if (sl && car.classList.contains("fitted")) car.style.height = sl.offsetHeight + "px"; };
+  car.addEventListener("scroll", function(){ var i = Math.round(car.scrollLeft / W()); Array.prototype.forEach.call(tabs.children, function(t, j){ t.classList.toggle("on", i === j); }); fit(i); });
+  setTimeout(function(){ if (start) car.scrollLeft = start * W(); fit(start || 0); }, 60); }
+// Summary up front, then one slide per item; tabs double as the index. flag[i] marks a slide that needs her.
+function deck(summary, labels, slides, flag, start){
+  var w = h("div", "deck"), tabs = h("div", "tabs"), car = h("div", "car fitted");
+  if (summary) w.append(summary);
+  labels.forEach(function(l, i){ var t = h("button", "tab" + (i === (start || 0) ? " on" : "") + (flag && flag[i] ? " flag" : ""), l); tabs.append(t); });
+  slides.forEach(function(x){ x.classList.add("slide", "dsl"); car.append(x); });
+  if (slides.length > 1) w.append(tabs);
+  w.append(add(h("div", "carw"), car)); wire(tabs, car, start); return w; }
+function dsum(parts){ var e = h("div", "dsum"); parts.forEach(function(p, i){ if (!p) return; if (e.childNodes.length) e.append(" · "); e.append(p.bad ? h("b", null, p.text) : clean(p.text || p)); }); return e; }
 
 var V = {};
 V.today = function(d){
@@ -542,9 +584,7 @@ V.today = function(d){
   });
   var cw = add(h("div", "carw"), car);
   a.append(tabs, cw);
-  var W = function(){ return car.children[0] ? car.children[0].offsetWidth + 10 : 300; };
-  Array.prototype.forEach.call(tabs.children, function(t, i){ t.onclick = function(){ car.scrollTo({left: i * W(), behavior: "smooth"}); }; });
-  car.addEventListener("scroll", function(){ var i = Math.round(car.scrollLeft / W()); Array.prototype.forEach.call(tabs.children, function(t, j){ t.classList.toggle("on", i === j); }); });
+  wire(tabs, car);
   foot(a, d); full.append(a);
   return add(out, fold, full);
 };
@@ -564,24 +604,31 @@ V.decision = function(d){
   a.append(f); return foot(a, d);
 };
 V.changes = function(d){
-  var a = head(d.tm, "What changed"), box = h("div", "chg");
-  (d.rows || []).forEach(function(r){
-    box.append(add(h("div", "cr"), h("div", "when", r.when), r.was ? h("div", "was", r.was) : null, h("div", "nowv", r.now),
+  var a = head(d.tm, "What changed"), rows = d.rows || [];
+  if (!rows.length){ a.append(add(h("div", "chg"), add(h("div", "cr"), h("div", "nowv", "Nothing has changed from the plan.")))); return foot(a, d); }
+  var open = rows.filter(function(r){ return (r.chips || []).some(function(c){ return c.ok === false; }); }).length;
+  var slides = rows.map(function(r){ return add(h("div", "cr"), h("div", "when", r.when), r.was ? h("div", "was", r.was) : null, h("div", "nowv", r.now),
       r.src ? h("div", "src", r.src) : null,
-      (r.chips || []).length ? add(h("div", "chips"), r.chips.map(function(c){ return h("span", "chip" + (c.ok === false ? " no" : ""), (c.ok === false ? "? " : "✓ ") + c.text); })) : null));
-  });
-  if (!(d.rows || []).length) box.append(add(h("div", "cr"), h("div", "nowv", "Nothing has changed from the plan.")));
-  a.append(box); return foot(a, d);
+      (r.chips || []).length ? add(h("div", "chips"), r.chips.map(function(c){ return h("span", "chip" + (c.ok === false ? " no" : ""), (c.ok === false ? "? " : "✓ ") + c.text); })) : null); });
+  var labels = rows.map(function(r){ var w = String(r.when || "").split("·"); return clean((w[1] || w[0]).trim()); });
+  var flags = rows.map(function(r){ return (r.chips || []).some(function(c){ return c.ok === false; }); });
+  d = Object.assign({}, d, {caption: null});   // the summary line replaces the old "one row per thing" caption
+  a.append(deck(dsum([rows.length + (rows.length === 1 ? " change" : " changes"), open ? {bad: 1, text: open + " not done yet"} : "all handled"]), labels, slides, flags));
+  return foot(a, d);
 };
 V.drives = function(d){
-  var a = head(d.tm, "Who drives"), t = h("table"), tr = h("tr");
+  var a = head(d.tm, "Who drives"), t = h("table"), tr = h("tr"), past = (d.rows || []).filter(function(r){ return r.past; });
   tr.append(h("th")); (d.cols || []).forEach(function(c){ tr.append(h("th", null, c)); }); t.append(tr);
   (d.rows || []).forEach(function(r){
-    var row = h("tr", r.past ? "past" : ""); row.append(h("td", "d", r.day));
+    var row = h("tr", r.past ? "past hide" : ""); row.append(h("td", "d", r.day));
     (r.cells || []).forEach(function(c){ row.append(h("td", (c.who ? "w-" + c.who : "") + (c.changed ? " chgd" : ""), c.text + (c.changed ? " 🔄" : ""))); });
     t.append(row);
   });
-  a.append(add(h("div", "drv"), t, add(h("div", "tally"), (d.tally || []).map(function(x){ return h("span", null, x); }))));
+  var more = null;
+  if (past.length){ more = h("button", "more", past[0].day + (past.length > 1 ? "–" + past[past.length - 1].day : "") + " done · show");
+    more.onclick = function(){ var hid = t.querySelector("tr.past.hide"); Array.prototype.forEach.call(t.querySelectorAll("tr.past"), function(x){ x.classList.toggle("hide", !hid); });
+      more.textContent = more.textContent.replace(hid ? "show" : "hide", hid ? "hide" : "show"); }; }
+  a.append(add(h("div", "drv"), add(h("div", "tally"), (d.tally || []).map(function(x){ return h("span", null, x); })), t, more));
   return foot(a, d);
 };
 V.week = function(d){
@@ -598,14 +645,16 @@ V.week = function(d){
 V.nextweek = function(d){
   var a = head(d.tm, "Next week"), nw = h("div", "nw " + (d.theme || "norm"));
   nw.append(h("div", "big", d.title), d.sub ? h("div", "sub", d.sub) : "");
-  var g = h("div", "grid"); g.append(h("div")); (d.cols || []).forEach(function(c){ g.append(h("div", "h", c)); });
-  (d.rows || []).forEach(function(r){
-    var dd = h("div", "dd", r.day); g.append(dd);
-    if (r.banner){ dd.style.gridRow = "span 2"; g.append(h("div", "bday", r.banner)); }
-    (r.cells || []).forEach(function(c){ var e = h("div", "c " + (c.cls || "")); e.append(clean(c.text) + " "); e.append(h("span", "qm", c.mark || "?")); g.append(e); });
-  });
-  nw.append(g, add(h("div", "key"), add(h("span"), h("i"), "girls home"), add(h("span"), h("i"), "with the girls"), add(h("span"), h("i"), "not settled"), h("span", null, "✓ on a calendar · ? assumed")));
-  var ks = nw.querySelectorAll(".key i"); ks[0].style.background = "var(--home)"; ks[1].style.background = "var(--kids)"; ks[2].style.boxShadow = "inset 0 0 0 1.5px var(--nw-alert)";
+  var cols = d.cols || [], rows = d.rows || [], opens = [], guesses = 0;
+  var slides = rows.map(function(r){
+    var sl = add(h("div", "nwd"), r.banner ? h("div", "bday", r.banner) : null);
+    (r.cells || []).forEach(function(c, i){
+      if (c.cls === "alert") opens.push(clean(cols[i] + " " + r.day + ": " + c.text)); else if ((c.mark || "?") === "?") guesses++;
+      sl.append(add(h("div", "nr"), h("div", "nn", cols[i] || ""), add(h("div", "c " + (c.cls || "")), clean(c.text) + " ", h("span", "qm", c.mark || "?")))); });
+    return sl; });
+  var flags = rows.map(function(r){ return (r.cells || []).some(function(c){ return c.cls === "alert"; }); });
+  nw.append(deck(dsum([opens.length ? {bad: 1, text: opens.length === 1 ? "Open: " + opens[0] : opens.length + " open questions"} : "Nothing open", guesses ? guesses + " assumed (?)" : ""]),
+    rows.map(function(r){ return clean(r.day); }), slides, flags));
   if (d.note) nw.append(h("div", "note", d.note));
   a.append(nw); return foot(a, d);
 };

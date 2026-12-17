@@ -1,5 +1,5 @@
 // Dory's feed (Priya 12/17). The look is the approved mock-up (vault outputs/feed-app/dory-feed.html).
-// The page only READS dory_cards; the database shows each person their own cards (row rules), so
+// The page only READS Dory's rows in the cards table; the database shows each person their own cards (row rules), so
 // Vinod's phone never receives Priya's cards. Uses the publishable key only, never the secret one.
 
 const CSS = String.raw`
@@ -300,7 +300,7 @@ async function record(action, value){
 }
 
 async function load(){
-  var r = await db.from("dory_cards").select("id,view,pinned,data,changed_at").order("pinned", {ascending: false}).order("changed_at", {ascending: false});
+  var r = await db.from("cards").select("id,view,pinned,data,changed_at").eq("agent", "dory").order("pinned", {ascending: false}).order("changed_at", {ascending: false});
   var feed = $("#feed");
   if (r.error){ feed.replaceChildren(h("div", "empty", "Couldn't load: " + r.error.message)); return; }
   var rows = r.data || [], out = [];
@@ -319,7 +319,7 @@ async function show(session){
   me = session && session.user;
   $("#signin").classList.toggle("hide", !!me); $("#app").classList.toggle("hide", !me);
   if (me){ $("#who").textContent = me.email.split("@")[0]; await load();
-    db.channel("dory").on("postgres_changes", {event: "*", schema: "public", table: "dory_cards"}, function(){ load(); }).subscribe(); }
+    db.channel("dory").on("postgres_changes", {event: "*", schema: "public", table: "cards", filter: "agent=eq.dory"}, function(){ load(); }).subscribe(); }
 }
 $("#f").addEventListener("submit", async function(e){
   e.preventDefault(); $("#msg").textContent = "Sending…";

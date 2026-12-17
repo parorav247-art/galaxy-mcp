@@ -4,6 +4,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Octokit } from '@octokit/rest';
 import { familyPage } from './family-page.js';
+import { doryPage, doryManifest } from './dory-page.js';
 import { FEED_PATH, SUPABASE_FEED_PATH, feedFromSupabase, feedText, shownRows, teeInbox } from './feed-supabase.js';
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
@@ -292,6 +293,13 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 // Vinod's Galaxy page (12/5). Public URL, but it shows nothing until he signs in to Supabase; the database decides
 // what he sees. Uses the PUBLISHABLE key only (SUPABASE_PUBLISHABLE_KEY in Vercel), never the secret one.
+// Dory's feed (12/17): Priya's and Vinod's own cards; the database decides who sees which. Publishable key only.
+app.get('/dory', (req, res) => {
+  res.set('Cache-Control', 'no-store').type('html')
+     .send(doryPage(process.env.SUPABASE_URL || '', process.env.SUPABASE_PUBLISHABLE_KEY || ''));
+});
+app.get('/dory.webmanifest', (req, res) => res.type('application/manifest+json').send(doryManifest));
+
 app.get('/family', (req, res) => {
   res.set('Cache-Control', 'no-store').type('html')
      .send(familyPage(process.env.SUPABASE_URL || '', process.env.SUPABASE_PUBLISHABLE_KEY || ''));

@@ -484,15 +484,15 @@ tr.hide{display:none}
 
 // Client code. Plain strings and + joins only (no template literals), so it can sit inside this file safely.
 const CLIENT = String.raw`
-var LOOKS = [["studio", "Studio", "Iowan Old Style"], ["spa", "Spa", "Cormorant Garamond"], ["modern", "Modern", "Inter Variable"], ["playful", "Playful", "SF Pro Rounded"]];
+var LOOKS = [["playful", "Playful", "SF Pro Rounded"], ["studio", "Studio", "Iowan Old Style"], ["spa", "Spa", "Cormorant Garamond"], ["modern", "Modern", "Inter Variable"]];
 var MODE = "light";
 function applyLook(){ var r = document.documentElement; r.dataset.look = LOOK; r.dataset.mode = MODE;
   try { localStorage.setItem("dory-look", LOOK); localStorage.setItem("dory-mode", MODE); } catch (e) {}
   var m = document.querySelector("meta[name=theme-color]"); var bg = getComputedStyle(r).getPropertyValue("--bg").trim(); if (m && bg) m.content = bg;
-  Array.prototype.forEach.call(document.querySelectorAll(".th"), function(b){ b.classList.toggle("on", b.dataset.t === LOOK || b.dataset.m === MODE); if (b.dataset.m) b.style.display = LOOK === "spa" ? "none" : ""; });
+  Array.prototype.forEach.call(document.querySelectorAll(".th"), function(b){ b.classList.toggle("on", b.dataset.t === LOOK || b.dataset.m === MODE); if (b.dataset.m) b.style.display = (LOOK === "spa" || LOOK === "playful") ? "none" : ""; });
   if (typeof me !== "undefined" && me) load(); }
 (function(){ var bar = document.getElementById("themes");
-  try { var q = new URLSearchParams(location.search); LOOK = q.get("look") || localStorage.getItem("dory-look") || "studio"; MODE = q.get("mode") || localStorage.getItem("dory-mode") || "dark"; if (LOOK === "editorial") LOOK = "studio"; } catch (e) {}
+  try { var q = new URLSearchParams(location.search); LOOK = q.get("look") || localStorage.getItem("dory-look") || "playful"; MODE = q.get("mode") || localStorage.getItem("dory-mode") || "light"; if (LOOK === "editorial") LOOK = "studio"; } catch (e) {}
   LOOKS.forEach(function(t){ var b = document.createElement("button"); b.className = "th"; b.dataset.t = t[0];
     var i = document.createElement("span"); i.className = "aa-s"; i.textContent = "Aa"; i.style.fontFamily = "'" + t[2] + "', system-ui"; b.append(i, t[1]);
     b.onclick = function(){ LOOK = t[0]; applyLook(); }; bar.append(b); });
@@ -504,7 +504,7 @@ function applyLook(){ var r = document.documentElement; r.dataset.look = LOOK; r
 var db = window.supabase.createClient(CFG.url, CFG.key);
 var me = null, role = null;
 function $(s){ return document.querySelector(s); }
-var LOOK = "studio";
+var LOOK = "playful";
 function clean(t){ if (LOOK === "playful" || typeof t !== "string") return t;
   return t.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, "").replace(/\s{2,}/g, " ").replace(/^[\s·]+|[\s·]+$/g, "").replace(/·\s*·/g, "·"); }
 function h(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = clean(String(text)); return e; }
@@ -741,7 +741,7 @@ export function doryPage(url, key) {
     + '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
     + '<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Dory">'
     + '<meta name="theme-color" content="#FAF8F5"><link rel="manifest" href="/dory.webmanifest">'
-    + '<title>Dory</title><script>try{var R=document.documentElement;R.dataset.look=(localStorage.getItem("dory-look")||"studio").replace("editorial","studio");R.dataset.mode=localStorage.getItem("dory-mode")||"dark"}catch(e){}</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300-italic.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css"><style>' + CSS + '</style></head><body>'
+    + '<title>Dory</title><script>try{var R=document.documentElement;R.dataset.look=(localStorage.getItem("dory-look")||"playful").replace("editorial","studio");R.dataset.mode=localStorage.getItem("dory-mode")||"light"}catch(e){}</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300-italic.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css"><style>' + CSS + '</style></head><body>'
     + '<div id="signin" class="signin hide"><div style="font-size:54px">🐠</div><h1>Dory</h1><p>Your day and your week.</p>'
     + '<form id="f"><input id="email" type="email" autocomplete="email" placeholder="Your email" required><button>Email me a sign-in link</button></form><p id="msg"></p></div>'
     + '<div id="app" class="wrap hide"><div class="top"><b>dory</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button><button id="aa" class="aa" title="Look">Aa</button></div><div id="themes" class="themes hide"></div><div id="mast" class="mast"></div><div id="feed"></div></div>'

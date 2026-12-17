@@ -321,7 +321,7 @@ body{font-variant-numeric:tabular-nums}
 /* --- Spa (Priya 12/17): calm and airy. Light serif, soft sage + stone, rounded cards, lots of air, no emoji. --- */
 [data-look=spa]{--display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--body:"Avenir Next","Avenir",-apple-system,system-ui,sans-serif;--wd:300;--track:0;
  --radius:30px;--post-m:0 16px 18px}
-[data-look=spa][data-mode=light]{--wd:300;--bg:#F3F0EA;--m1:#E4EADF;--m2:#F1E6DC;--card:rgba(255,255,255,.72);--ink:#3A3F38;--muted:#8B8F86;--faint:#B5B7AE;--line:rgba(58,63,56,.08);
+[data-look=spa][data-mode]{--wd:300;--bg:#F3F0EA;--m1:#E4EADF;--m2:#F1E6DC;--card:rgba(255,255,255,.72);--ink:#3A3F38;--muted:#8B8F86;--faint:#B5B7AE;--line:rgba(58,63,56,.08);
  --accent:#7F947A;--accent-ink:#fff;--panel:#F1EEE7;--cell:#FAF8F4;--since-bg:#EEF1EA;--since-ink:#6E8369;
  --tab-bg:transparent;--tab-ink:#8B8F86;--tab-on:#EEF1EA;--tab-on-ink:#3A3F38;
  --s-me:#EEF1EA;--s-co:#EEF1EA;--s-vin:#F2EEEC;--s-pops:#F4EEE6;--pc-me:#7F947A;--pc-co:#9DB0A0;--pc-vin:#B39FB0;--pc-pops:#C9A58C;
@@ -329,14 +329,6 @@ body{font-variant-numeric:tabular-nums}
  --alarm:#C08A6E;--good:#6E8369;--bad:#B07A5E;--chip-ok:#EEF1EA;--chip-no:#F5ECE6;--fq:#F4EFE7;--eve:#EEF1EA;
  --nw:#E9EEE6;--nw-ink:#3A3F38;--nw-cell:rgba(255,255,255,.6);--home:#F3EAD9;--home-ink:#5A4B33;--kids:#EBDCD2;--kids-ink:#5A4436;--party:#EAD9DE;--party-ink:#5C4048;--nw-alert:#C08A6E;
  --t0:#EEF1EA;--t1:#F4EFE7;--t2:#F2EEEC;--t3:#EAF0EE;--t4:#F5F1E8;--av-bg:#EEF1EA}
-[data-look=spa][data-mode=dark]{--wd:300;--display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--bg:#1B201C;--m1:#26302A;--m2:#2C2724;--card:rgba(255,255,255,.045);--ink:#E8E4DA;--muted:#9EA397;--faint:#6D7268;--line:rgba(232,228,218,.08);
- --accent:#A9BCA3;--accent-ink:#1B201C;--panel:rgba(255,255,255,.04);--cell:rgba(255,255,255,.05);--since-bg:rgba(169,188,163,.08);--since-ink:#A9BCA3;
- --tab-bg:transparent;--tab-ink:#9EA397;--tab-on:rgba(169,188,163,.14);--tab-on-ink:#E8E4DA;
- --s-me:rgba(255,255,255,.04);--s-co:rgba(255,255,255,.04);--s-vin:rgba(255,255,255,.04);--s-pops:rgba(255,255,255,.04);--pc-me:#A9BCA3;--pc-co:#B8C9BB;--pc-vin:#C7B4C4;--pc-pops:#D8B9A1;
- --ev-p:#7F947A;--ev-p-ink:#fff;--ev-w:#323833;--ev-w-ink:#CFCBC1;--day-line:rgba(232,228,218,.12);--open:#A9BCA3;--open-fill:rgba(169,188,163,.08);--open-ink:#C4D3BF;
- --alarm:#D8A68A;--good:#B8CBB3;--bad:#E0B094;--chip-ok:rgba(169,188,163,.12);--chip-no:rgba(216,166,138,.12);--fq:rgba(255,255,255,.04);--eve:rgba(169,188,163,.07);
- --nw:rgba(255,255,255,.035);--nw-ink:#E8E4DA;--nw-cell:rgba(255,255,255,.05);--home:rgba(216,185,161,.18);--home-ink:#EDE3D6;--kids:rgba(199,180,196,.18);--kids-ink:#EDE3E8;--party:rgba(216,166,138,.24);--party-ink:#F2E4DA;--nw-alert:#D8A68A;
- --t0:rgba(255,255,255,.04);--t1:rgba(255,255,255,.04);--t2:rgba(255,255,255,.04);--t3:rgba(255,255,255,.04);--t4:rgba(255,255,255,.04);--av-bg:rgba(255,255,255,.06)}
 [data-look=spa] body{background:radial-gradient(800px 500px at 0% 0%,var(--m1),transparent 65%),radial-gradient(700px 600px at 100% 100%,var(--m2),transparent 65%),var(--bg);background-attachment:fixed;min-height:100vh}
 [data-look=spa] .wrap{padding-bottom:90px}
 [data-look=spa] .top{padding:18px 24px 4px}
@@ -351,7 +343,6 @@ body{font-variant-numeric:tabular-nums}
 [data-look=spa] .mast .d1 em{font-style:italic;color:var(--accent)}
 [data-look=spa] .post,[data-look=spa] .fold{background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:0;border-radius:var(--radius);
  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 18px 40px rgba(58,63,56,.06);overflow:hidden}
-[data-look=spa][data-mode=dark] .post,[data-look=spa][data-mode=dark] .fold{box-shadow:inset 0 0 0 1px var(--line)}
 [data-look=spa] .fold{margin:0 16px 18px;padding:24px 24px 20px;text-align:center}
 [data-look=spa] .fold .r1{justify-content:center;font:400 10.5px var(--body);letter-spacing:.3em;color:var(--muted)}
 [data-look=spa] .fold .r1 .chev{position:absolute;right:22px}
@@ -472,7 +463,7 @@ var MODE = "light";
 function applyLook(){ var r = document.documentElement; r.dataset.look = LOOK; r.dataset.mode = MODE;
   try { localStorage.setItem("dory-look", LOOK); localStorage.setItem("dory-mode", MODE); } catch (e) {}
   var m = document.querySelector("meta[name=theme-color]"); var bg = getComputedStyle(r).getPropertyValue("--bg").trim(); if (m && bg) m.content = bg;
-  Array.prototype.forEach.call(document.querySelectorAll(".th"), function(b){ b.classList.toggle("on", b.dataset.t === LOOK || b.dataset.m === MODE); });
+  Array.prototype.forEach.call(document.querySelectorAll(".th"), function(b){ b.classList.toggle("on", b.dataset.t === LOOK || b.dataset.m === MODE); if (b.dataset.m) b.style.display = LOOK === "spa" ? "none" : ""; });
   if (typeof me !== "undefined" && me) load(); }
 (function(){ var bar = document.getElementById("themes");
   try { var q = new URLSearchParams(location.search); LOOK = q.get("look") || localStorage.getItem("dory-look") || "studio"; MODE = q.get("mode") || localStorage.getItem("dory-mode") || "dark"; if (LOOK === "editorial") LOOK = "studio"; } catch (e) {}

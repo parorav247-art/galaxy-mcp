@@ -384,6 +384,18 @@ tr.hide{display:none}
 [data-look=studio] .decst{border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
 
 #cf{margin-top:10px}
+/* --- Galaxy tabs (Priya 12/17: more individual tabs, less in one view) --- */
+.wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;gap:2px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);background:var(--card,#fff);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.05)}
+.tb{flex:1;max-width:88px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;color:var(--muted);font:500 10.5px var(--body);cursor:pointer}
+.tb .ti{font-size:20px;line-height:1;filter:grayscale(1);opacity:.6}
+.tb.on{color:var(--ink);background:var(--since-bg)}.tb.on .ti{filter:none;opacity:1}
+.tb.on .tl{font-weight:700}
+.rxw{border-top:0;margin-top:0}.rx{justify-content:flex-end;padding:0 10px 6px}
+.rxb{font-size:16px;padding:6px 9px;min-width:36px}
+.why{display:none}.cap:not(.clamp)+.why{display:block}
+.askf.hide{display:none}
+
 /* --- Spa (Priya 12/17): calm and airy. Light serif, soft sage + stone, rounded cards, lots of air, no emoji. --- */
 [data-look=spa]{--display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--body:"Avenir Next","Avenir",-apple-system,system-ui,sans-serif;--wd:300;--track:0;
  --radius:30px;--post-m:0 16px 18px}
@@ -677,16 +689,17 @@ V.drives = function(d){
   return foot(a, d);
 };
 V.week = function(d){
-  var a = head(d.tm, "This week"), s = h("div", "stick");
-  if ((d.different || []).length){ var df = add(h("div", "diff"), h("div", "dfh", "Not the usual this week"));
-    d.different.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", x.day || ""), h("span", null, x.text || x))); }); a.append(df); }
+  var a = head(d.tm, "This week"), s = h("div", "stick"), df = null;
+  if ((d.different || []).length){ df = h("div", "diff");
+    d.different.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", x.day || ""), h("span", null, x.text || x))); }); }
   (d.stickers || []).forEach(function(x, i){
     var st = h("div", "st " + (x.state || "")); st.style.setProperty("--b", x.bg || "#EEF1F6"); st.style.setProperty("--tint", "var(--t" + (i % 5) + ")");
     add(st, h("div", "d", x.state === "today" ? "Today" : x.day), h("div", "e", x.emoji || "📅"), h("div", "t", x.title), x.sub ? h("div", "s", x.sub) : null);
     s.append(st);
   });
-  a.append(s, h("div", "hint", "‹ swipe for the rest of the week ›"));
-  setTimeout(function(){ var t = s.querySelector(".today"); if (t) s.scrollLeft = t.offsetLeft - s.offsetLeft - 160; }, 50);
+  var days = add(h("div"), s, h("div", "hint", "‹ swipe for the rest of the week ›"));
+  if (df) a.append(deck(null, ["Special days", "Not the usual · " + d.different.length], [days, df], [false, false], 0)); else a.append(days);
+  setTimeout(function(){ var t = s.querySelector(".today"); if (t) s.scrollLeft = t.offsetLeft - s.offsetLeft - 160; }, 80);
   return foot(a, d);
 };
 V.nextweek = function(d){
@@ -744,8 +757,9 @@ function reacts(pid, st){
   var bar = h("div", "rx"), like = h("button", "rxb"), dis = h("button", "rxb"), com = h("button", "rxb");
   var box = h("div", "rxc hide"), ta = h("textarea"), send = h("button", "opt", "Send to Dory"), note = h("div", "rxn" + (st.note ? "" : " hide"));
   ta.rows = 2; ta.placeholder = "What should change on this card?";
-  var paint = function(){ like.textContent = st.react === "like" ? "♥ Liked" : "♡ Like"; dis.textContent = st.react === "dislike" ? "Not for me ✓" : "Not for me";
-    like.classList.toggle("on", st.react === "like"); dis.classList.toggle("on", st.react === "dislike"); com.textContent = "Comment";
+  var paint = function(){ like.textContent = st.react === "like" ? "♥" : "♡"; dis.textContent = "👎";
+    like.title = "Like"; dis.title = "Not for me"; com.title = "Comment";
+    like.classList.toggle("on", st.react === "like"); dis.classList.toggle("on", st.react === "dislike"); com.textContent = st.note ? "💬 1" : "💬";
     if (st.note) note.textContent = "Your note: " + st.note + " · Dory reworks this card at its next update."; };
   var tap = async function(kind){ var next = st.react === kind ? "clear" : kind;
     var r = await db.from("feed_responses").insert({post_id: pid, agent: "dory", page: "galaxy", action: next, value: null, asked_by: me.email.toLowerCase()});
@@ -838,7 +852,7 @@ async function load(){
   if (r.error){ feed.replaceChildren(h("div", "empty", "Couldn't load: " + r.error.message)); return; }
   var rows = r.data || [], out = []; CARDS = rows; loadAnswers();
   if (!rows.length){ feed.replaceChildren(h("div", "empty", "Nothing from Dory yet.")); return; }
-  var headDone = false, num = 0; mast();
+  var headDone = true, num = 0; mast();
   rows.forEach(function(c){
     var kind = String(c.view || "").split("·")[0];
     var fn = V[kind]; if (!fn) return;              // a view the page doesn't know is never drawn
@@ -846,9 +860,28 @@ async function load(){
     try { var el = fn(c.data || {}), pid = "cards:dory/" + c.viewer + "/" + c.id;
       if (el.classList.contains("post")){ el.dataset.view = kind; el.prepend(sec(kind, (c.data || {}).tm, ++num)); el.append(reacts(pid, mine[pid] || {})); }
       else { var pst = el.querySelector(".post"); if (pst){ pst.prepend(sec(kind, "Updated " + ((c.data || {}).updated || ""), 0)); pst.append(reacts(pid, mine[pid] || {})); } }
-      out.push(el); } catch (e) { out.push(h("div", "empty", "A card couldn't be drawn.")); }
+      el.dataset.tab = TABOF[kind] || "today"; out.push(el); } catch (e) { out.push(h("div", "empty", "A card couldn't be drawn.")); }
   });
-  feed.replaceChildren.apply(feed, out);
+  feed.replaceChildren.apply(feed, out); nav();
+}
+// Galaxy tabs (Priya 12/17: "I need more individual tabs, it's too much info in one tile"): one screen per tab.
+var TABOF = {today: "today", decision: "today", evening: "today", changes: "changes", week: "week", countdowns: "next", drives: "drives", nextweek: "next"};
+var TABS = [["today", "☀️", "Today"], ["changes", "🔄", "Changed"], ["week", "🗓️", "This week"], ["drives", "🚗", "Drives"], ["next", "🔭", "Ahead"]];
+var CURTAB = localStorage.getItem("galaxy-tab") || "today";
+function nav(){
+  var bar = $("#tabbar"), have = {};
+  Array.prototype.forEach.call($("#feed").children, function(x){ have[x.dataset.tab || "today"] = true; });
+  if (!have[CURTAB]) CURTAB = "today";
+  bar.replaceChildren.apply(bar, TABS.filter(function(t){ return have[t[0]]; }).map(function(t){
+    var b = add(h("button", "tb" + (t[0] === CURTAB ? " on" : "")), h("span", "ti", t[1]), h("span", "tl", t[2]));
+    b.onclick = function(){ CURTAB = t[0]; localStorage.setItem("galaxy-tab", CURTAB); nav(); scrollTo(0, 0); }; return b; }));
+  Array.prototype.forEach.call($("#feed").children, function(x){ x.classList.toggle("hide", (x.dataset.tab || "today") !== CURTAB); });
+  $("#mast").classList.toggle("hide", CURTAB !== "today");
+  // Today has the whole screen now, so the people slides start open (one tap still folds them)
+  if (CURTAB === "today"){ var f = document.querySelector("#feed > :not(.hide) .fold"); if (f && !f.dataset.auto && f.querySelector(".chev").textContent === "⌄"){ f.dataset.auto = "1"; f.click(); } }
+  setTimeout(function(){ Array.prototype.forEach.call(document.querySelectorAll("#feed > :not(.hide) .stick"), function(st){ var t = st.querySelector(".today"); if (t) st.scrollLeft = t.offsetLeft - st.offsetLeft - 20; }); }, 120);
+  // a deck inside a tab that was hidden measured 0 wide; re-fit its slides now it's on screen
+  Array.prototype.forEach.call(document.querySelectorAll("#feed > :not(.hide) .car.fitted"), function(c){ var sl = c.children[Math.round(c.scrollLeft / ((c.children[0] || {}).offsetWidth + 10 || 1))] || c.children[0]; if (sl) c.style.height = sl.offsetHeight + "px"; });
 }
 
 async function show(session){
@@ -875,6 +908,7 @@ $("#cf").addEventListener("submit", async function(e){
   var r = await db.auth.verifyOtp({email: $("#email").value.trim(), token: $("#code").value.replace(/\s/g, ""), type: "email"});
   $("#msg").textContent = r.error ? "That code didn't work. Check it, or ask for a new one." : "";
 });
+$("#askbtn").addEventListener("click", function(){ var f = $("#askf"); f.classList.toggle("hide"); if (!f.classList.contains("hide")) $("#askq").focus(); });
 $("#out").addEventListener("click", async function(){ await db.auth.signOut(); show(null); });
 var lastCheck = 0;
 async function checkVersion(){
@@ -904,7 +938,7 @@ function build(url, key, v) {
     + '<title>Galaxy</title><script>try{var R=document.documentElement;R.dataset.look=(localStorage.getItem("dory-look")||"playful").replace("editorial","studio");R.dataset.mode=localStorage.getItem("dory-mode")||"light"}catch(e){}</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300-italic.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css"><style>' + CSS + '</style></head><body>'
     + '<div id="signin" class="signin hide"><div style="font-size:54px">🌌</div><h1>Galaxy</h1><p>The family, the day and the week.</p>'
     + '<form id="f"><input id="email" type="email" autocomplete="email" placeholder="Your email" required><button>Email me a sign-in code</button></form><p id="msg"></p><form id="cf" class="hide"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email"><button>Sign in</button></form></div>'
-    + '<div id="app" class="wrap hide"><div class="top"><b>galaxy</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button><button id="aa" class="aa" title="Look">Aa</button></div><div id="themes" class="themes hide"></div><div id="mast" class="mast"></div><form id="askf" class="askf"><input id="askq" autocomplete="off" placeholder="Ask Galaxy, e.g. who picks up Arya Friday?"><button>Ask</button></form><div id="found"></div><div id="answers"></div><div id="feed"></div></div>'
+    + '<div id="app" class="wrap hide"><div class="top"><b>galaxy</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button><button id="askbtn" class="aa" title="Ask Galaxy">🔍</button><button id="aa" class="aa" title="Look">Aa</button></div><div id="themes" class="themes hide"></div><div id="mast" class="mast"></div><form id="askf" class="askf hide"><input id="askq" autocomplete="off" placeholder="Ask Galaxy, e.g. who picks up Arya Friday?"><button>Ask</button></form><div id="found"></div><div id="answers"></div><div id="feed"></div></div><nav id="tabbar" class="tabbar"></nav>'
     + '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>'
     + '<script>var CFG = ' + cfg + ';\n' + CLIENT + '</script></body></html>';
 }

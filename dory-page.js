@@ -352,7 +352,7 @@ tr.hide{display:none}
 .rxb.on{color:var(--alarm);font-weight:600}
 .rxc{padding:0 16px 12px}.rxc textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px var(--body);padding:10px}
 .rxc .opt{margin-top:8px}
-.rxn{padding:0 16px 12px;font-size:13px;color:var(--muted);font-style:italic}
+.rxn{padding:0 16px 12px;font-size:13px;color:var(--muted);font-style:italic;white-space:pre-line}
 [data-look=studio] .rx,[data-look=studio] .rxc,[data-look=studio] .rxn{padding-left:0;padding-right:0}
 [data-look=studio] .rxb{font:600 10.5px var(--body);letter-spacing:.16em;text-transform:uppercase;padding:10px 12px 4px 0}
 [data-look=studio] .rxb.on{color:var(--accent)}
@@ -736,9 +736,9 @@ async function myReactions(){
   var dr = await db.from("feed_responses").select("value,created_at,answer,answered_at").eq("action", "dory-decision").order("created_at", {ascending: true});
   DECS = {}; (dr.data || []).forEach(function(x){ var i = String(x.value || "").lastIndexOf(" → "); if (i < 0) return;
     DECS[x.value.slice(0, i)] = {pick: x.value.slice(i + 3), at: x.created_at, answer: x.answer}; });
-  var out = {}, r = await db.from("feed_responses").select("post_id,action,value,created_at").like("post_id", "cards:%").order("created_at", {ascending: true});
+  var out = {}, r = await db.from("feed_responses").select("post_id,action,value,answer,created_at").like("post_id", "cards:%").order("created_at", {ascending: true});
   (r.data || []).forEach(function(x){ var o = out[x.post_id] = out[x.post_id] || {};
-    if (x.action === "like" || x.action === "dislike" || x.action === "clear") o.react = x.action; else if (x.action === "comment") o.note = x.value; });
+    if (x.action === "like" || x.action === "dislike" || x.action === "clear") o.react = x.action; else if (x.action === "comment"){ o.note = x.value; o.reply = x.answer || ""; } });
   return out; }
 function reacts(pid, st){
   var bar = h("div", "rx"), like = h("button", "rxb"), dis = h("button", "rxb"), com = h("button", "rxb");
@@ -746,7 +746,7 @@ function reacts(pid, st){
   ta.rows = 2; ta.placeholder = "What should change on this card?";
   var paint = function(){ like.textContent = st.react === "like" ? "♥ Liked" : "♡ Like"; dis.textContent = st.react === "dislike" ? "Not for me ✓" : "Not for me";
     like.classList.toggle("on", st.react === "like"); dis.classList.toggle("on", st.react === "dislike"); com.textContent = "Comment";
-    if (st.note) note.textContent = "Your note: " + st.note + " · Dory reworks this card at its next update."; };
+    if (st.note) note.textContent = "Your note: " + st.note + (st.reply ? "\nDory: " + st.reply : " · Dory answers here at its next update (6am, noon, 4pm or 8pm)."); };
   var tap = async function(kind){ var next = st.react === kind ? "clear" : kind;
     var r = await db.from("feed_responses").insert({post_id: pid, agent: "dory", page: "galaxy", action: next, value: null, asked_by: me.email.toLowerCase()});
     if (r.error){ alert("That didn't save: " + r.error.message); return; } st.react = next; paint(); };
@@ -754,7 +754,7 @@ function reacts(pid, st){
   com.onclick = function(){ box.classList.toggle("hide"); if (!box.classList.contains("hide")) ta.focus(); };
   send.onclick = async function(){ var v = ta.value.trim(); if (!v) return;
     var r = await db.from("feed_responses").insert({post_id: pid, agent: "dory", page: "galaxy", action: "comment", value: v, asked_by: me.email.toLowerCase()});
-    if (r.error){ alert("That didn't save: " + r.error.message); return; } st.note = v; ta.value = ""; box.classList.add("hide"); note.classList.remove("hide"); paint(); };
+    if (r.error){ alert("That didn't save: " + r.error.message); return; } st.note = v; st.reply = ""; ta.value = ""; box.classList.add("hide"); note.classList.remove("hide"); paint(); };
   paint(); add(box, ta, send); return add(h("div", "rxw"), add(bar, like, dis, com), box, note); }
 
 

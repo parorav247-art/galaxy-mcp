@@ -344,6 +344,19 @@ tr.hide{display:none}
 [data-look=spa] .fq .acts .opt{flex:1 1 40%}
 [data-look=modern] .dsl{border-radius:18px;background:var(--tile);box-shadow:inset 0 0 0 1px var(--line)}
 
+/* likes + comments */
+.rxw{border-top:1px solid var(--line);margin-top:6px}
+.rx{display:flex;gap:4px;padding:6px 10px}
+.rxb{border:0;background:none;font:500 13px var(--body);color:var(--muted);padding:7px 10px;border-radius:999px;cursor:pointer}
+.rxb.on{color:var(--alarm);font-weight:600}
+.rxc{padding:0 16px 12px}.rxc textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px var(--body);padding:10px}
+.rxc .opt{margin-top:8px}
+.rxn{padding:0 16px 12px;font-size:13px;color:var(--muted);font-style:italic}
+[data-look=studio] .rx,[data-look=studio] .rxc,[data-look=studio] .rxn{padding-left:0;padding-right:0}
+[data-look=studio] .rxb{font:600 10.5px var(--body);letter-spacing:.16em;text-transform:uppercase;padding:10px 12px 4px 0}
+[data-look=studio] .rxb.on{color:var(--accent)}
+[data-look=spa] .rx{justify-content:center}[data-look=spa] .rxb{letter-spacing:.12em;text-transform:uppercase;font-size:11px;font-weight:400}
+
 /* --- Spa (Priya 12/17): calm and airy. Light serif, soft sage + stone, rounded cards, lots of air, no emoji. --- */
 [data-look=spa]{--display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--body:"Avenir Next","Avenir",-apple-system,system-ui,sans-serif;--wd:300;--track:0;
  --radius:30px;--post-m:0 16px 18px}
@@ -682,6 +695,30 @@ V.evening = function(d){
   return foot(a, d);
 };
 
+// Likes and comments (Priya 12/17: "you don't have like, not like or comments"). One row per tap in feed_responses;
+// the latest like/dislike/clear wins. A comment is a note to Dory, who reworks the card at its next update (no threads).
+async function myReactions(){
+  var out = {}, r = await db.from("feed_responses").select("post_id,action,value,created_at").like("post_id", "cards:%").order("created_at", {ascending: true});
+  (r.data || []).forEach(function(x){ var o = out[x.post_id] = out[x.post_id] || {};
+    if (x.action === "like" || x.action === "dislike" || x.action === "clear") o.react = x.action; else if (x.action === "comment") o.note = x.value; });
+  return out; }
+function reacts(pid, st){
+  var bar = h("div", "rx"), like = h("button", "rxb"), dis = h("button", "rxb"), com = h("button", "rxb");
+  var box = h("div", "rxc hide"), ta = h("textarea"), send = h("button", "opt", "Send to Dory"), note = h("div", "rxn" + (st.note ? "" : " hide"));
+  ta.rows = 2; ta.placeholder = "What should change on this card?";
+  var paint = function(){ like.textContent = st.react === "like" ? "♥ Liked" : "♡ Like"; dis.textContent = st.react === "dislike" ? "Not for me ✓" : "Not for me";
+    like.classList.toggle("on", st.react === "like"); dis.classList.toggle("on", st.react === "dislike"); com.textContent = "Comment";
+    if (st.note) note.textContent = "Your note: " + st.note + " · Dory reworks this card at its next update."; };
+  var tap = async function(kind){ var next = st.react === kind ? "clear" : kind;
+    var r = await db.from("feed_responses").insert({post_id: pid, agent: "dory", page: "galaxy", action: next, value: null, asked_by: me.email.toLowerCase()});
+    if (r.error){ alert("That didn't save: " + r.error.message); return; } st.react = next; paint(); };
+  like.onclick = function(){ tap("like"); }; dis.onclick = function(){ tap("dislike"); };
+  com.onclick = function(){ box.classList.toggle("hide"); if (!box.classList.contains("hide")) ta.focus(); };
+  send.onclick = async function(){ var v = ta.value.trim(); if (!v) return;
+    var r = await db.from("feed_responses").insert({post_id: pid, agent: "dory", page: "galaxy", action: "comment", value: v, asked_by: me.email.toLowerCase()});
+    if (r.error){ alert("That didn't save: " + r.error.message); return; } st.note = v; ta.value = ""; box.classList.add("hide"); note.classList.remove("hide"); paint(); };
+  paint(); add(box, ta, send); return add(h("div", "rxw"), add(bar, like, dis, com), box, note); }
+
 async function record(action, value){
   var r = await db.from("feed_responses").insert({action: action, value: value, asked_by: me.email.toLowerCase()});
   if (r.error){ alert("That didn't save: " + r.error.message); return false; } return true;
@@ -701,7 +738,8 @@ function mast(){ var d = new Date(), m = $("#mast"); if (!m) return;
   var b = h("div", "d2", d.toLocaleDateString("en-US", {month: "long", year: "numeric"})); m.replaceChildren(a, b); }
 
 async function load(){
-  var r = await db.from("cards").select("id,view,pinned,data,changed_at").eq("agent", "dory").order("pinned", {ascending: false}).order("changed_at", {ascending: false});
+  var mine = await myReactions();
+  var r = await db.from("cards").select("id,viewer,view,pinned,data,changed_at").eq("agent", "dory").order("pinned", {ascending: false}).order("changed_at", {ascending: false});
   var feed = $("#feed");
   if (r.error){ feed.replaceChildren(h("div", "empty", "Couldn't load: " + r.error.message)); return; }
   var rows = r.data || [], out = [];
@@ -711,8 +749,9 @@ async function load(){
     var kind = String(c.view || "").split("·")[0];
     var fn = V[kind]; if (!fn) return;              // a view the page doesn't know is never drawn
     if (!c.pinned && !headDone){ out.push(h("div", "feedhd", "Dory's posts · newest change first")); headDone = true; }
-    try { var el = fn(c.data || {}); if (el.classList.contains("post")){ el.dataset.view = kind; el.prepend(sec(kind, (c.data || {}).tm, ++num)); }
-      else { var pst = el.querySelector(".post"); if (pst) pst.prepend(sec(kind, "Updated " + ((c.data || {}).updated || ""), 0)); }
+    try { var el = fn(c.data || {}), pid = "cards:dory/" + c.viewer + "/" + c.id;
+      if (el.classList.contains("post")){ el.dataset.view = kind; el.prepend(sec(kind, (c.data || {}).tm, ++num)); el.append(reacts(pid, mine[pid] || {})); }
+      else { var pst = el.querySelector(".post"); if (pst){ pst.prepend(sec(kind, "Updated " + ((c.data || {}).updated || ""), 0)); pst.append(reacts(pid, mine[pid] || {})); } }
       out.push(el); } catch (e) { out.push(h("div", "empty", "A card couldn't be drawn.")); }
   });
   feed.replaceChildren.apply(feed, out);

@@ -578,6 +578,16 @@ tr.hide{display:none}
 .nwc.cover .dsum{padding:12px 0 0;color:inherit;opacity:.9}
 .nwc .note{margin-top:12px;font-size:13px;background:var(--nw-cell);border-radius:12px;padding:10px 12px}
 .nwc .nr .c:not(.home):not(.kids):not(.party){background:var(--nw-cell);color:inherit}
+/* the day at a glance */
+.ov .snh{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.ov .snh b{font-family:var(--display);font-weight:var(--wd);letter-spacing:var(--track);font-size:21px}.ov .snh span{font-size:12.5px;color:var(--muted)}
+.snl{display:flex;flex-direction:column}
+.snr{display:grid;grid-template-columns:42px auto 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.25}
+.snl>.snr:first-child{border-top:0}
+.snt{font:600 13px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
+.snf{display:flex}.snf span{width:22px;height:22px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:13px;margin-left:-5px;box-shadow:0 0 0 1.5px var(--panel)}.snf span:first-child{margin-left:0}
+.snr.done{opacity:.45}.snr.done .snx::after{content:" ✓"}
+.snr.alert .snx{color:var(--alarm);font-weight:600}
+.snnow{display:flex;align-items:center;gap:6px;margin:2px 0;font:600 10.5px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--alarm)}.snnow::after{content:"";flex:1;height:1.5px;background:var(--alarm)}
 `;
 
 // Client code. Plain strings and + joins only (no template literals), so it can sit inside this file safely.
@@ -684,15 +694,34 @@ function paginate(){ Array.prototype.forEach.call(document.querySelectorAll("#fe
   if (!m.dataset.went){ m.dataset.went = "1"; var ti = Array.prototype.findIndex.call(car.children, function(sl){ return sl.querySelector(".st.today"); });
     if (ti > 0){ car.scrollLeft = ti * slideW(car); mark(m); } } }); }
 
+function to24(t){ var a = String(t).split(":"), hh = +a[0]; if (hh < 7) hh += 12; return hh + ":" + (a[1] || "00"); }
+var COMMON = {you: 1, her: 1, him: 1, his: 1, the: 1, to: 1, at: 1, up: 1, took: 1, take: 1, takes: 1, picks: 1, with: 1, and: 1, for: 1, starts: 1, then: 1, after: 1, gives: 1, so: 1, he: 1, she: 1, do: 1};
+function sigw(t){ return String(clean(t) || "").toLowerCase().replace(/[^a-z0-9' ]/g, " ").split(/\s+/).filter(function(w){ return w.length >= 2 && !COMMON[w]; }); }
+// No snapshot from the writer yet: build one from the people slides, merging the same moment across people.
+function autoSnap(d){ var rows = [];
+  (d.people || []).forEach(function(p){ var who = p.style || "me";
+    (p.calendar || []).forEach(function(e){ if (e.col === "p") rows.push({m: mins(e.from), t: clock(e.from).replace(/(am|pm)$/, ""), who: [who], text: e.label, done: e.done}); });
+    (p.lines || []).forEach(function(l){ if (/^\d{1,2}:\d{2}$/.test(l.t || "")) rows.push({m: mins(to24(l.t)), t: l.t, who: [who], text: l.text}); }); });
+  rows.sort(function(a, b){ return a.m - b.m; }); var out = [];
+  rows.forEach(function(r){ var k = sigw(r.text), hit = out.filter(function(o){ return Math.abs(o.m - r.m) <= 30 && o.k.some(function(w){ return k.indexOf(w) >= 0; }); })[0];
+    if (hit) r.who.forEach(function(w){ if (hit.who.indexOf(w) < 0) hit.who.push(w); }); else { r.k = k; out.push(r); } });
+  return out; }
 var V = {};
 V.today = function(d){
   var a = head((d.day_long || d.day || "") + " · updated " + (d.updated || ""), "Today");
-  var mini = h("div", "mini");
-  (d.mini || []).forEach(function(b){ var i = h("i", b.kind); i.style.left = pct(b.from) + "%"; i.style.width = (pct(b.to) - pct(b.from)) + "%"; mini.append(i); });
-  var n = h("i", "n"); n.style.left = pct(nowHM()) + "%"; mini.append(n);
-  var ov = add(h("div", "ov"), add(h("div", "line1"), toned(d.headline)), mini,
-    add(h("div", "ppl split"), (d.chips || []).map(function(c){ return h("span", null, c); })),
-    d.since ? add(h("div", "since"), h("b", null, "Since " + d.since.at), d.since.text) : null);
+  // The day at a glance (Priya 12/17: "the day's snapshot view needs to be a real snapshot"): every moment of the
+  // family's day in time order, the faces of who's in it, and a Now line. From the 8pm update it shows tomorrow.
+  var FACE = {}; (d.people || []).forEach(function(p){ FACE[p.style || "me"] = p.face || "🙂"; });
+  var tmr = !!d.tomorrow, nowM = mins(nowHM()), list = h("div", "snl split"), putNow = tmr;
+  (d.snapshot || autoSnap(d)).forEach(function(x){
+    var m = /^\d{1,2}:\d{2}$/.test(x.t || "") ? mins(to24(x.t)) : -1;
+    if (!putNow && m > nowM){ list.append(add(h("div", "snnow"), h("span", null, "Now " + clock(nowHM())))); putNow = true; }
+    var faces = h("span", "snf"); (x.who || []).forEach(function(w){ faces.append(h("span", null, FACE[w] || w)); });
+    list.append(add(h("div", "snr" + (!tmr && (x.done || (m >= 0 && m + 60 < nowM)) ? " done" : "") + (x.alert ? " alert" : "")),
+      h("span", "snt", x.t || ""), faces, h("span", "snx", String(x.text || "").replace(/\s*✓\s*$/, "")))); });
+  if (!putNow) list.append(add(h("div", "snnow"), h("span", null, "Now " + clock(nowHM()) + " · day's done")));
+  var ov = add(h("div", "ov"), add(h("div", "snh"), h("b", null, d.snap_title || (tmr ? "Tomorrow · " : "") + (d.day_long || d.day || "Today")), h("span", null, "at a glance")),
+    list, d.since ? add(h("div", "since"), h("b", null, "Since " + d.since.at), d.since.text) : null);
   var slides = [ov];
   (d.people || []).forEach(function(p){
     var s = h("div", p.style || "me");

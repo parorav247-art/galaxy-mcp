@@ -382,6 +382,7 @@ tr.hide{display:none}
 .decst{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--since-bg);font-size:13.5px}.decst b{display:block;color:var(--since-ink);font-weight:600;margin-bottom:2px}
 [data-look=studio] .decst{border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
 
+#cf{margin-top:10px}
 /* --- Spa (Priya 12/17): calm and airy. Light serif, soft sage + stone, rounded cards, lots of air, no emoji. --- */
 [data-look=spa]{--display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--body:"Avenir Next","Avenir",-apple-system,system-ui,sans-serif;--wd:300;--track:0;
  --radius:30px;--post-m:0 16px 18px}
@@ -859,7 +860,14 @@ async function show(session){
 $("#f").addEventListener("submit", async function(e){
   e.preventDefault(); $("#msg").textContent = "Sending…";
   var r = await db.auth.signInWithOtp({email: $("#email").value.trim(), options: {shouldCreateUser: false, emailRedirectTo: location.origin + "/dory"}});
-  $("#msg").textContent = r.error ? "That email isn't set up for Galaxy." : "Check your email for the link.";
+  if (r.error){ $("#msg").textContent = "That email isn't set up for Galaxy."; return; }
+  // iPhone home-screen apps don't share Safari's sign-in, so the email's code is typed here (the link still works in Safari).
+  $("#msg").textContent = "Check your email and type the code here."; $("#cf").classList.remove("hide"); $("#code").focus();
+});
+$("#cf").addEventListener("submit", async function(e){
+  e.preventDefault(); $("#msg").textContent = "Signing in…";
+  var r = await db.auth.verifyOtp({email: $("#email").value.trim(), token: $("#code").value.replace(/\s/g, ""), type: "email"});
+  $("#msg").textContent = r.error ? "That code didn't work. Check it, or ask for a new one." : "";
 });
 $("#out").addEventListener("click", async function(){ await db.auth.signOut(); show(null); });
 document.addEventListener("visibilitychange", function(){ if (!document.hidden && me) load(); });
@@ -875,7 +883,7 @@ export function doryPage(url, key) {
     + '<meta name="theme-color" content="#FAF8F5"><link rel="manifest" href="/galaxy.webmanifest">'
     + '<title>Galaxy</title><script>try{var R=document.documentElement;R.dataset.look=(localStorage.getItem("dory-look")||"playful").replace("editorial","studio");R.dataset.mode=localStorage.getItem("dory-mode")||"light"}catch(e){}</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300-italic.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css"><style>' + CSS + '</style></head><body>'
     + '<div id="signin" class="signin hide"><div style="font-size:54px">🌌</div><h1>Galaxy</h1><p>The family, the day and the week.</p>'
-    + '<form id="f"><input id="email" type="email" autocomplete="email" placeholder="Your email" required><button>Email me a sign-in link</button></form><p id="msg"></p></div>'
+    + '<form id="f"><input id="email" type="email" autocomplete="email" placeholder="Your email" required><button>Email me a sign-in code</button></form><p id="msg"></p><form id="cf" class="hide"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email"><button>Sign in</button></form></div>'
     + '<div id="app" class="wrap hide"><div class="top"><b>galaxy</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button><button id="aa" class="aa" title="Look">Aa</button></div><div id="themes" class="themes hide"></div><div id="mast" class="mast"></div><form id="askf" class="askf"><input id="askq" autocomplete="off" placeholder="Ask Galaxy, e.g. who picks up Arya Friday?"><button>Ask</button></form><div id="found"></div><div id="answers"></div><div id="feed"></div></div>'
     + '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>'
     + '<script>var CFG = ' + cfg + ';\n' + CLIENT + '</script></body></html>';

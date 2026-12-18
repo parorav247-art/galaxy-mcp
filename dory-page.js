@@ -392,7 +392,7 @@ tr.hide{display:none}
 .tb.on{color:var(--ink);background:var(--since-bg)}.tb.on .ti{filter:none;opacity:1}
 .tb.on .tl{font-weight:700}
 .rxw{border-top:0;margin-top:0}.rx{justify-content:flex-end;padding:0 10px 6px}
-.rxb{font-size:16px;padding:6px 9px;min-width:36px}
+.rxb{font-size:16px;padding:6px 9px;min-width:36px}.rxb:not(.on){filter:grayscale(1);opacity:.55}
 .why{display:none}.cap:not(.clamp)+.why{display:block}
 .askf.hide{display:none}
 

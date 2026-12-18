@@ -385,13 +385,16 @@ tr.hide{display:none}
 
 #cf{margin-top:10px}
 /* --- Galaxy tabs (Priya 12/17: more individual tabs, less in one view) --- */
-.wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
+.dots{justify-content:center;gap:5px;padding:8px 0 2px;overflow:visible}
+.dots .tab{width:6px;height:6px;min-width:0;padding:0;border-radius:50%;background:var(--line);box-shadow:none}
+.dots .tab.on{background:var(--accent);box-shadow:none}.dots .tab.flag{background:var(--alarm)}.dots .tab.flag::after{display:none}
+.cnt{position:absolute;top:8px;right:24px;z-index:2;font:600 11px var(--body);color:#fff;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:999px;pointer-events:none}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;gap:2px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);background:var(--card,#fff);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.05)}
 .tb{flex:1;max-width:88px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;color:var(--muted);font:500 10.5px var(--body);cursor:pointer}
 .tb .ti{font-size:20px;line-height:1;filter:grayscale(1);opacity:.6}
 .tb.on{color:var(--ink);background:var(--since-bg)}.tb.on .ti{filter:none;opacity:1}
 .tb.on .tl{font-weight:700}
-.rxw{border-top:0;margin-top:0}.rx{justify-content:flex-end;padding:0 10px 6px}
+.rxw{border-top:0;margin-top:0}.rx{justify-content:flex-start;padding:0 8px 6px}.rx .rxb:nth-child(2){order:3;margin-left:auto}
 .rxb{font-size:16px;padding:6px 9px;min-width:36px}.rxb:not(.on){filter:grayscale(1);opacity:.55}
 .why{display:none}.cap:not(.clamp)+.why{display:block}
 .askf.hide{display:none}
@@ -581,12 +584,13 @@ function wire(tabs, car, start){
   setTimeout(function(){ if (start) car.scrollLeft = start * W(); fit(start || 0); }, 60); }
 // Summary up front, then one slide per item; tabs double as the index. flag[i] marks a slide that needs her.
 function deck(summary, labels, slides, flag, start){
-  var w = h("div", "deck"), tabs = h("div", "tabs"), car = h("div", "car fitted");
+  var w = h("div", "deck"), tabs = h("div", "tabs dots"), car = h("div", "car fitted"), n = slides.length;
   if (summary) w.append(summary);
-  labels.forEach(function(l, i){ var t = h("button", "tab" + (i === (start || 0) ? " on" : "") + (flag && flag[i] ? " flag" : ""), l); tabs.append(t); });
+  labels.forEach(function(l, i){ var t = h("button", "tab" + (i === (start || 0) ? " on" : "") + (flag && flag[i] ? " flag" : "")); t.title = l; t.setAttribute("aria-label", l); tabs.append(t); });
   slides.forEach(function(x){ x.classList.add("slide", "dsl"); car.append(x); });
-  if (slides.length > 1) w.append(tabs);
-  w.append(add(h("div", "carw"), car)); wire(tabs, car, start); return w; }
+  var cw = add(h("div", "carw"), car), cnt = h("div", "cnt", ((start || 0) + 1) + "/" + n);
+  if (n > 1){ cw.append(cnt); car.addEventListener("scroll", function(){ var W = car.children[0] ? car.children[0].offsetWidth + 10 : 300; cnt.textContent = (Math.round(car.scrollLeft / W) + 1) + "/" + n; }); }
+  w.append(cw); if (n > 1) w.append(tabs); wire(tabs, car, start); return w; }
 function dsum(parts){ var e = h("div", "dsum"); parts.forEach(function(p, i){ if (!p) return; if (e.childNodes.length) e.append(" · "); e.append(p.bad ? h("b", null, p.text) : clean(p.text || p)); }); return e; }
 
 var V = {};
@@ -698,9 +702,10 @@ V.week = function(d){
     s.append(st);
   });
   var days = add(h("div"), s, h("div", "hint", "‹ swipe for the rest of the week ›"));
-  if (df) a.append(deck(null, ["Special days", "Not the usual · " + d.different.length], [days, df], [false, false], 0)); else a.append(days);
-  setTimeout(function(){ var t = s.querySelector(".today"); if (t) s.scrollLeft = t.offsetLeft - s.offsetLeft - 160; }, 80);
-  return foot(a, d);
+  a.append(days);
+  setTimeout(function(){ var t = s.querySelector(".today"); if (t) s.scrollLeft = t.offsetLeft - s.offsetLeft - 20; }, 80);
+  foot(a, d); if (!df) return a;
+  var b = head(d.tm, "Not the usual"); b.append(df); return [a, b];
 };
 V.nextweek = function(d){
   var a = head(d.tm, "Next week"), nw = h("div", "nw " + (d.theme || "norm"));
@@ -832,10 +837,10 @@ async function record(action, value){
   if (r.error){ alert("That didn't save: " + r.error.message); return false; } return true;
 }
 
-var NAMES = {today: "Today", decision: "Decide", changes: "What changed", drives: "Who drives", week: "This week", countdowns: "Coming up", nextweek: "Next week", evening: "Tonight"};
+var NAMES = {today: "Today", decision: "Decide", changes: "What changed", drives: "Who drives", week: "This week", countdowns: "Coming up", nextweek: "Next week", evening: "Tonight", different: "Not the usual"};
 var ICON = {decision: "M6 3v6a6 6 0 0 0 6 6h6M15 12l3 3-3 3M6 21v-6", changes: "M4 8h14l-3-3M20 16H6l3 3", drives: "M5 16h14M6 16v2.5M18 16v2.5M4.5 12l1.8-5h11.4l1.8 5v4h-15z",
   week: "M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z", countdowns: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", nextweek: "M4 5h16v15H4zM4 10h16M9 3v4M15 3v4",
-  evening: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5", today: "M12 4v2M12 18v2M4 12h2M18 12h2M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8"};
+  different: "M12 4v11M12 19v1", evening: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5", today: "M12 4v2M12 18v2M4 12h2M18 12h2M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8"};
 function sec(kind, tm, n){ var e = h("div", "sec"); var ns = "http://www.w3.org/2000/svg"; var sv = document.createElementNS(ns, "svg"); sv.setAttribute("viewBox", "0 0 24 24");
   var pa = document.createElementNS(ns, "path"); pa.setAttribute("d", ICON[kind] || ICON.today); sv.append(pa);
   e.append(h("span", "no", ("0" + n).slice(-2)), sv, h("span", "sl", NAMES[kind] || kind), h("span", "st2", tm || "")); return e; }
@@ -857,12 +862,14 @@ async function load(){
     var kind = String(c.view || "").split("·")[0];
     var fn = V[kind]; if (!fn) return;              // a view the page doesn't know is never drawn
     if (!c.pinned && !headDone){ out.push(h("div", "feedhd", "Dory's posts · newest change first")); headDone = true; }
-    try { var el = fn(c.data || {}), pid = "cards:dory/" + c.viewer + "/" + c.id;
+    try { var got = fn(c.data || {}), pid = "cards:dory/" + c.viewer + "/" + c.id;
+      if (Array.isArray(got)){ got.forEach(function(x, i){ var p2 = pid + (i ? "/" + i : ""); x.dataset.view = kind; x.prepend(sec(i ? "different" : kind, (c.data || {}).tm, ++num)); x.append(reacts(p2, mine[p2] || {})); out.push(x); }); return; }
+      var el = got;
       if (el.classList.contains("post")){ el.dataset.view = kind; el.prepend(sec(kind, (c.data || {}).tm, ++num)); el.append(reacts(pid, mine[pid] || {})); }
       else { var pst = el.querySelector(".post"); if (pst){ pst.prepend(sec(kind, "Updated " + ((c.data || {}).updated || ""), 0)); pst.append(reacts(pid, mine[pid] || {})); } }
       el.dataset.tab = TABOF[kind] || "today"; out.push(el); } catch (e) { out.push(h("div", "empty", "A card couldn't be drawn.")); }
   });
-  feed.replaceChildren.apply(feed, out); nav();
+  feed.replaceChildren.apply(feed, out);
 }
 // Galaxy tabs (Priya 12/17: "I need more individual tabs, it's too much info in one tile"): one screen per tab.
 var TABOF = {today: "today", decision: "today", evening: "today", changes: "changes", week: "week", countdowns: "next", drives: "drives", nextweek: "next"};
@@ -938,7 +945,7 @@ function build(url, key, v) {
     + '<title>Galaxy</title><script>try{var R=document.documentElement;R.dataset.look=(localStorage.getItem("dory-look")||"playful").replace("editorial","studio");R.dataset.mode=localStorage.getItem("dory-mode")||"light"}catch(e){}</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300-italic.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css"><style>' + CSS + '</style></head><body>'
     + '<div id="signin" class="signin hide"><div style="font-size:54px">🌌</div><h1>Galaxy</h1><p>The family, the day and the week.</p>'
     + '<form id="f"><input id="email" type="email" autocomplete="email" placeholder="Your email" required><button>Email me a sign-in code</button></form><p id="msg"></p><form id="cf" class="hide"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email"><button>Sign in</button></form></div>'
-    + '<div id="app" class="wrap hide"><div class="top"><b>galaxy</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button><button id="askbtn" class="aa" title="Ask Galaxy">🔍</button><button id="aa" class="aa" title="Look">Aa</button></div><div id="themes" class="themes hide"></div><div id="mast" class="mast"></div><form id="askf" class="askf hide"><input id="askq" autocomplete="off" placeholder="Ask Galaxy, e.g. who picks up Arya Friday?"><button>Ask</button></form><div id="found"></div><div id="answers"></div><div id="feed"></div></div><nav id="tabbar" class="tabbar"></nav>'
+    + '<div id="app" class="wrap hide"><div class="top"><b>galaxy</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button><button id="askbtn" class="aa" title="Ask Galaxy">🔍</button><button id="aa" class="aa" title="Look">Aa</button></div><div id="themes" class="themes hide"></div><div id="mast" class="mast"></div><form id="askf" class="askf hide"><input id="askq" autocomplete="off" placeholder="Ask Galaxy, e.g. who picks up Arya Friday?"><button>Ask</button></form><div id="found"></div><div id="answers"></div><div id="feed"></div></div>'
     + '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>'
     + '<script>var CFG = ' + cfg + ';\n' + CLIENT + '</script></body></html>';
 }

@@ -294,11 +294,12 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 // Vinod's Galaxy page (12/5). Public URL, but it shows nothing until he signs in to Supabase; the database decides
 // what he sees. Uses the PUBLISHABLE key only (SUPABASE_PUBLISHABLE_KEY in Vercel), never the secret one.
 // Dory's feed (12/17): Priya's and Vinod's own cards; the database decides who sees which. Publishable key only.
-app.get('/dory', (req, res) => {
+// Galaxy app (12/17, Priya: this app is Galaxy). /dory serves the same page; sign-in links return there until /galaxy is on Supabase's allowed list.
+app.get(['/galaxy', '/dory'], (req, res) => {
   res.set('Cache-Control', 'no-store').type('html')
      .send(doryPage(process.env.SUPABASE_URL || '', process.env.SUPABASE_PUBLISHABLE_KEY || ''));
 });
-app.get('/dory.webmanifest', (req, res) => res.type('application/manifest+json').send(doryManifest));
+app.get(['/galaxy.webmanifest', '/dory.webmanifest'], (req, res) => res.type('application/manifest+json').send(doryManifest));
 
 app.get('/family', (req, res) => {
   res.set('Cache-Control', 'no-store').type('html')

@@ -861,7 +861,12 @@ async function show(session){
 $("#f").addEventListener("submit", async function(e){
   e.preventDefault(); $("#msg").textContent = "Sending…";
   var r = await db.auth.signInWithOtp({email: $("#email").value.trim(), options: {shouldCreateUser: false, emailRedirectTo: location.origin + "/dory"}});
-  if (r.error){ $("#msg").textContent = "That email isn't set up for Galaxy."; return; }
+  if (r.error){
+    var busy = r.error.status === 429 || /rate limit/i.test(r.error.message || "");
+    $("#msg").textContent = busy ? "Galaxy has sent too many sign-in emails this hour. Try again in about an hour."
+      : /not found|signups not allowed|not allowed/i.test(r.error.message || "") ? "That email isn't set up for Galaxy."
+      : "Couldn't send the email (" + (r.error.message || "error") + "). Try again in a minute.";
+    return; }
   // iPhone home-screen apps don't share Safari's sign-in, so the email's code is typed here (the link still works in Safari).
   $("#msg").textContent = "Check your email and type the code here."; $("#cf").classList.remove("hide"); $("#code").focus();
 });

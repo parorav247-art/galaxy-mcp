@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 // Dory's feed (Priya 12/17). The look is the approved mock-up (vault outputs/feed-app/dory-feed.html).
 // The page only READS Dory's rows in the cards table; the database shows each person their own cards (row rules), so
 // Vinod's phone never receives Priya's cards. Uses the publishable key only, never the secret one.
@@ -870,12 +871,26 @@ $("#cf").addEventListener("submit", async function(e){
   $("#msg").textContent = r.error ? "That code didn't work. Check it, or ask for a new one." : "";
 });
 $("#out").addEventListener("click", async function(){ await db.auth.signOut(); show(null); });
-document.addEventListener("visibilitychange", function(){ if (!document.hidden && me) load(); });
+var lastCheck = 0;
+async function checkVersion(){
+  if (!CFG.v || Date.now() - lastCheck < 20000) return; lastCheck = Date.now();
+  try {
+    var r = await fetch("/galaxy/version", {cache: "no-store"}); if (!r.ok) return;
+    var v = (await r.text()).trim(); if (!v || v === CFG.v) return;
+    if (sessionStorage.getItem("galaxy-reloaded-for") === v) return;   // never loop on the same version
+    sessionStorage.setItem("galaxy-reloaded-for", v); location.reload();
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", function(){ if (document.hidden) return; checkVersion(); if (me) load(); });
+window.addEventListener("pageshow", function(){ checkVersion(); });
+setInterval(function(){ if (!document.hidden) checkVersion(); }, 15 * 60 * 1000);
 db.auth.onAuthStateChange(function(_e, s){ show(s); });
 `;
 
-export function doryPage(url, key) {
-  const cfg = JSON.stringify({ url, key }).replace(/</g, '\\u003c');
+// Self-refresh (Priya 12/17): an iPhone home-screen app keeps the old page in memory, so the page asks
+// /galaxy/version when it comes back to the screen and reloads itself when the version changed.
+function build(url, key, v) {
+  const cfg = JSON.stringify({ url, key, v }).replace(/</g, '\\u003c');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
     + '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
@@ -888,6 +903,9 @@ export function doryPage(url, key) {
     + '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>'
     + '<script>var CFG = ' + cfg + ';\n' + CLIENT + '</script></body></html>';
 }
+
+export const GALAXY_VERSION = createHash('sha1').update(build('', '', '')).digest('hex').slice(0, 12);
+export function doryPage(url, key) { return build(url, key, GALAXY_VERSION); }
 
 export const doryManifest = JSON.stringify({
   name: 'Galaxy', short_name: 'Galaxy', start_url: '/galaxy', scope: '/', display: 'standalone',

@@ -4,7 +4,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Octokit } from '@octokit/rest';
 import { familyPage } from './family-page.js';
-import { doryPage, doryManifest } from './dory-page.js';
+import { doryPage, doryManifest, GALAXY_VERSION } from './dory-page.js';
 import { FEED_PATH, SUPABASE_FEED_PATH, feedFromSupabase, feedText, shownRows, teeInbox } from './feed-supabase.js';
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
@@ -299,6 +299,7 @@ app.get(['/galaxy', '/dory'], (req, res) => {
   res.set('Cache-Control', 'no-store').type('html')
      .send(doryPage(process.env.SUPABASE_URL || '', process.env.SUPABASE_PUBLISHABLE_KEY || ''));
 });
+app.get(['/galaxy/version', '/dory/version'], (req, res) => res.set('Cache-Control', 'no-store').type('text').send(GALAXY_VERSION));
 app.get(['/galaxy.webmanifest', '/dory.webmanifest'], (req, res) => res.type('application/manifest+json').send(doryManifest));
 
 app.get('/family', (req, res) => {

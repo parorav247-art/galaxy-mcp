@@ -535,6 +535,49 @@ tr.hide{display:none}
 .signin input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);font:16px var(--body);margin-top:12px;background:var(--card);color:var(--ink)}
 .signin button{width:100%;padding:13px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font:600 16px var(--body);margin-top:10px}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
+/* ===== Instagram card (Priya 12/17: "the cards are too long, they can't be bigger than an Instagram card").
+   Every post: header + one SQUARE frame + icons + caption. Content that doesn't fit moves to the next swipe. ===== */
+.fold,.pinbar{display:none}
+.post .media{position:relative;margin:0 0 2px}
+.post .media .car{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:0 12px;height:auto;align-items:stretch;margin:0}
+.post .media .slide{flex:0 0 100%;box-sizing:border-box;aspect-ratio:1/1;height:auto;min-height:0;overflow:hidden;scroll-snap-align:center;scroll-snap-stop:always;border-radius:18px;padding:16px;margin:0;display:flex;flex-direction:column;gap:0}
+.post .media .slide.plain{background:var(--panel)}
+.post .media .slide>*{flex-shrink:0}
+.post .media .cnt{top:auto;bottom:-3px;right:16px;background:none;color:var(--muted);font-weight:500;padding:0}
+.post .media.one .cnt,.post .media.one .dots{display:none}
+.post .media .dots{display:flex;padding:8px 0 0}
+.post .media .slide.more>.who,.post .media .slide.more>.when,.post .media .slide.more>.slh{opacity:.7}
+[data-look=studio] .post .media .car{padding:0;margin:0}
+[data-look=studio] .post .media .slide{border-radius:4px}
+/* today */
+.ov .line1{font-family:var(--display);font-weight:var(--wd);letter-spacing:var(--track);font-size:23px;line-height:1.2}
+.ov .mini{margin:16px 0 12px}
+.ov .since{margin:12px 0 0}
+.post .media .day{height:200px;margin:22px 0 4px 34px}
+.post .media .hr{left:-36px;width:30px}
+.post .media .line{padding:9px 0}
+.post .media .sum{margin-top:10px}
+/* tiles: week stickers and countdowns, 2 across, 4 to a square */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:visible;padding:0}
+.tiles .st,.tiles .cd{min-height:0;height:139px;box-sizing:border-box;padding:12px;flex:none}
+.tiles .st .e{margin:6px 0 4px;font-size:26px}.tiles .st .t{font-size:15px}
+.tiles .cd .n{font-size:38px}
+.post .media .slide.tw{padding:12px}
+.post .media .diff{margin:0;padding:0;background:none;box-shadow:none;border-radius:0}
+.post .media .slide.tw:has(.diff){background:var(--since-bg)}
+/* changes, decision, evening, drives */
+.post .media .slide.cr{border-top:0}
+.post .media .slide.fq{background:var(--fq)}.post .media .slide.fq.eve{background:var(--eve)}
+.post .media .drv{margin:0}
+.post .media .drv table{border-spacing:3px}
+/* next week */
+.post .media .nwc{background:var(--nw);color:var(--nw-ink)}
+.nwc .slh{font-family:var(--display);font-weight:var(--wd);font-size:20px;margin-bottom:8px}
+.nwc.cover .big{font-family:var(--display);font-weight:var(--wd);letter-spacing:var(--track);font-size:26px;line-height:1.12}
+.nwc.cover .sub{opacity:.8;font-size:14px;margin-top:8px}
+.nwc.cover .dsum{padding:12px 0 0;color:inherit;opacity:.9}
+.nwc .note{margin-top:12px;font-size:13px;background:var(--nw-cell);border-radius:12px;padding:10px 12px}
+.nwc .nr .c:not(.home):not(.kids):not(.party){background:var(--nw-cell);color:inherit}
 `;
 
 // Client code. Plain strings and + joins only (no template literals), so it can sit inside this file safely.
@@ -567,7 +610,8 @@ function add(p){ for (var i = 1; i < arguments.length; i++){ var c = arguments[i
 function mins(t){ var a = String(t).split(":"); return (+a[0]) * 60 + (+(a[1] || 0)); }
 var D0 = 7 * 60, D1 = 19 * 60;                       // the day runs 7am to 7pm on every timeline
 function pct(t){ return Math.max(0, Math.min(100, (mins(t) - D0) / (D1 - D0) * 100)); }
-function px(t){ return (mins(t) - D0) * 300 / (D1 - D0); }
+var DH = 200;                                          // the day timeline fits inside the square
+function px(t){ return (mins(t) - D0) * DH / (D1 - D0); }
 function nowHM(){ var d = new Date(); return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
 function clock(t){ var m = mins(t), hh = Math.floor(m / 60), mm = m % 60; return ((hh + 11) % 12 + 1) + (mm ? ":" + ("0" + mm).slice(-2) : "") + (hh < 12 ? "am" : "pm"); }
 function toned(parts){ var s = h("span"); (parts || []).forEach(function(p, i){ if (i) s.append(" · "); s.append(h("span", p.tone || "", p.text)); }); return s; }
@@ -593,39 +637,76 @@ function deck(summary, labels, slides, flag, start){
   w.append(cw); if (n > 1) w.append(tabs); wire(tabs, car, start); return w; }
 function dsum(parts){ var e = h("div", "dsum"); parts.forEach(function(p, i){ if (!p) return; if (e.childNodes.length) e.append(" · "); e.append(p.bad ? h("b", null, p.text) : clean(p.text || p)); }); return e; }
 
+// ---- Instagram card (Priya 12/17: "the cards are too long, they can't be bigger than an Instagram card").
+// Every post = Dory's header + ONE square frame + the icons + a caption line. Whatever doesn't fit in the square
+// moves to the next swipe (paginate), so no post ever grows taller than an Instagram post.
+var STYLED = /\b(me|arya|raya|cour|vin|pops|pri|fq|nwc)\b/;
+function media(slides, flags){
+  var m = h("div", "media"), car = h("div", "car pg"), cnt = h("div", "cnt"), dots = h("div", "tabs dots");
+  slides.forEach(function(x, i){ if (!x) return; x.classList.add("slide"); if (flags && flags[i]) x.dataset.flag = "1"; if (!STYLED.test(x.className)) x.classList.add("plain"); car.append(x); });
+  car.addEventListener("scroll", function(){ mark(m); });
+  return add(m, car, cnt, dots); }
+function slideW(car){ var c = car.children[0]; return c ? c.offsetWidth + 8 : 300; }
+function mark(m){ var car = m.querySelector(".car"), n = car.children.length, i = Math.round(car.scrollLeft / slideW(car));
+  m.querySelector(".cnt").textContent = (i + 1) + "/" + n;
+  Array.prototype.forEach.call(m.querySelector(".dots").children, function(t, j){ t.classList.toggle("on", i === j); }); }
+function syncDots(m){ var car = m.querySelector(".car"), n = car.children.length, dots = m.querySelector(".dots"); dots.replaceChildren(); m.classList.toggle("one", n < 2);
+  Array.prototype.forEach.call(car.children, function(sl, i){ var t = h("button", "tab" + (sl.dataset.flag ? " flag" : "")); t.setAttribute("aria-label", "Slide " + (i + 1));
+    t.onclick = function(){ car.scrollTo({left: i * slideW(car), behavior: "smooth"}); }; dots.append(t); });
+  mark(m); }
+function fits(s){ return s.scrollHeight <= s.clientHeight + 1; }
+// a .split container gives up its rows one at a time (a table keeps its header row on every slide)
+function rowsOf(el){ return Array.prototype.filter.call(el.tagName === "TABLE" ? el.querySelectorAll("tr") : el.children, function(r){ return !r.querySelector("th") && !r.classList.contains("keep"); }); }
+function twinOf(el){ var t = el.cloneNode(false); Array.prototype.forEach.call(el.tagName === "TABLE" ? el.querySelectorAll("tr") : el.children, function(r){ if (r.querySelector("th") || r.classList.contains("keep")) t.append(r.cloneNode(true)); }); return t; }
+function splitSlide(s){
+  if (fits(s)) return null;
+  var hasHd = s.firstElementChild && s.firstElementChild.matches(".who,.when,.slh"), keep = hasHd ? 1 : 0;
+  var nx = s.cloneNode(false), hd = hasHd ? s.firstElementChild.cloneNode(true) : null; if (hd) nx.append(hd);
+  var front = function(el){ nx.insertBefore(el, hd ? hd.nextSibling : nx.firstChild); }, moved = 0, guard = 0;
+  while (!fits(s) && guard++ < 200){
+    var last = s.lastElementChild; if (!last) break;
+    var rows = last.classList.contains("split") ? rowsOf(last) : null;
+    if (rows && rows.length && (rows.length > 1 || s.children.length > keep + 1)){
+      var tw = nx.children[keep]; if (!tw || tw.dataset.twin !== "1"){ tw = twinOf(last); tw.dataset.twin = "1"; front(tw); }
+      var r = rows[rows.length - 1], firstRow = rowsOf(tw)[0];
+      if (firstRow) firstRow.parentNode.insertBefore(r, firstRow); else tw.append(r);
+      if (rows.length === 1){ last.remove(); } moved++; continue; }
+    if (s.children.length <= keep + 1) break;        // one thing too big on its own: it stays (clipped), never loops
+    front(last); moved++; }
+  Array.prototype.forEach.call(nx.querySelectorAll("[data-twin]"), function(t){ delete t.dataset.twin; });
+  return moved ? nx : null; }
+// like Instagram: the heart/comment row sits right under the picture, the caption below it
+function iconsUnder(post, rx){ var m = post.querySelector(":scope > .media"); if (m) m.after(rx); else post.append(rx); }
+function paginate(){ Array.prototype.forEach.call(document.querySelectorAll("#feed .media"), function(m){ var car = m.querySelector(".car");
+  for (var i = 0; i < car.children.length && i < 40; i++){ var nx = splitSlide(car.children[i]); if (nx) car.insertBefore(nx, car.children[i].nextSibling); }
+  syncDots(m);
+  // a week-type post opens on the square that has today in it, not on the days already gone
+  if (!m.dataset.went){ m.dataset.went = "1"; var ti = Array.prototype.findIndex.call(car.children, function(sl){ return sl.querySelector(".st.today"); });
+    if (ti > 0){ car.scrollLeft = ti * slideW(car); mark(m); } } }); }
+
 var V = {};
 V.today = function(d){
-  var out = h("div");
-  var fold = h("div", "fold"), full = h("div", "hide");
+  var a = head((d.day_long || d.day || "") + " · updated " + (d.updated || ""), "Today");
   var mini = h("div", "mini");
   (d.mini || []).forEach(function(b){ var i = h("i", b.kind); i.style.left = pct(b.from) + "%"; i.style.width = (pct(b.to) - pct(b.from)) + "%"; mini.append(i); });
   var n = h("i", "n"); n.style.left = pct(nowHM()) + "%"; mini.append(n);
-  add(fold, add(h("div", "r1"), "📌 🐠 Today · " + (d.day || "") + " · updated " + (d.updated || ""), d.alert ? h("span", "dot") : null, h("span", "chev", "⌄")),
-    add(h("div", "line1"), toned(d.headline)), mini,
-    add(h("div", "ppl"), (d.chips || []).map(function(c){ return h("span", null, c); })));
-  fold.onclick = function(){ full.classList.toggle("hide"); fold.querySelector(".chev").textContent = full.classList.contains("hide") ? "⌄" : "⌃"; };
-  var a = h("article", "post");
-  a.append(h("div", "pinbar", "📌 Pinned post · Today"));
-  a.append(add(h("div", "hd"), h("div", "av", "🐠"), add(h("div"), h("div", "nm", "Dory"), h("div", "tm", (d.day_long || d.day || "") + " · updated " + (d.updated || "")))));
-  if (d.since) a.append(add(h("div", "since"), h("b", null, "Since you last looked (" + d.since.at + ")"), d.since.text));
-  var tabs = h("div", "tabs"), car = h("div", "car");
-  (d.people || []).forEach(function(p, idx){
-    var t = h("button", "tab" + (idx ? "" : " on"), p.name); tabs.append(t);
-    var s = h("div", "slide " + (p.style || "me"));
+  var ov = add(h("div", "ov"), add(h("div", "line1"), toned(d.headline)), mini,
+    add(h("div", "ppl split"), (d.chips || []).map(function(c){ return h("span", null, c); })),
+    d.since ? add(h("div", "since"), h("b", null, "Since " + d.since.at), d.since.text) : null);
+  var slides = [ov];
+  (d.people || []).forEach(function(p){
+    var s = h("div", p.style || "me");
     var face = h("div", "face"); face.append(h("span", "fe", p.face || "🙂"), h("span", "fi", (p.name || "?").charAt(0)));
     s.append(add(h("div", "who"), face, add(h("div"), h("div", "wn", p.name), h("div", "ws", p.sub || ""))));
     if (p.calendar){
       var day = h("div", "day");
       day.append(h("div", "colh", "Personal")); var wc = h("div", "colh", "Work"); wc.style.left = "calc(50% + 2px)"; day.append(wc);
       day.firstChild.style.left = "6px";
-      for (var hr = 7; hr <= 19; hr += 2){ var l = h("div", "hr", clock(hr + ":00").replace(":00", "")); l.style.top = px(hr + ":00") + "px"; day.append(l); }
+      for (var hr = 7; hr <= 19; hr += 3){ var l = h("div", "hr", clock(hr + ":00").replace(":00", "")); l.style.top = px(hr + ":00") + "px"; day.append(l); }
       p.calendar.forEach(function(e){
-        var el;
-        if (e.col === "open"){ el = h("div", "open", e.label); }
-        else { el = h("div", "ev " + e.col + (e.done ? " done" : "") + (e.clash ? " clash" : ""), e.label); }
-        el.style.top = px(e.from) + "px"; el.style.height = Math.max(18, px(e.to) - px(e.from) - 2) + "px"; day.append(el);
-      });
-      var nl = h("div", "nowl"); nl.append(h("span", null, "Now " + clock(nowHM()))); var nt = px(nowHM()); if (nt >= 0 && nt <= 300){ nl.style.top = nt + "px"; day.append(nl); }
+        var el = e.col === "open" ? h("div", "open", e.label) : h("div", "ev " + e.col + (e.done ? " done" : "") + (e.clash ? " clash" : ""), e.label);
+        el.style.top = px(e.from) + "px"; el.style.height = Math.max(16, px(e.to) - px(e.from) - 2) + "px"; day.append(el); });
+      var nl = h("div", "nowl"); nl.append(h("span", null, clock(nowHM()))); var nt = px(nowHM()); if (nt >= 0 && nt <= DH){ nl.style.top = nt + "px"; day.append(nl); }
       s.append(day);
     } else if (p.windows){
       var st = h("div", "strip");
@@ -634,18 +715,14 @@ V.today = function(d){
       s.append(st, add(h("div", "ticks"), ["7am", "10", "1pm", "4", "7pm"].map(function(x){ return h("span", null, x); })));
     }
     (p.lines || []).forEach(function(l){ s.append(add(h("div", "line"), h("div", "t", l.t), h("div", null, l.text))); });
-    if (p.summary) s.append(add(h("div", "sum"), p.summary.map(function(x){ return h("div", x.tone || "", x.text); })));
+    if (p.summary) s.append(add(h("div", "sum split"), p.summary.map(function(x){ return h("div", x.tone || "", x.text); })));
     if (p.quiet) s.append(h("div", "quiet", p.quiet));
-    car.append(s);
+    slides.push(s);
   });
-  var cw = add(h("div", "carw"), car);
-  a.append(tabs, cw);
-  wire(tabs, car);
-  foot(a, d); full.append(a);
-  return add(out, fold, full);
+  a.append(media(slides)); return foot(a, d);
 };
 V.decision = function(d){
-  var a = head(d.tm, d.label || "Tomorrow"), f = h("div", "fork");
+  var a = head(d.tm, d.label || "Tomorrow"), slides = [];
   (d.questions || [d]).forEach(function(q){
     var box = add(h("div", "fq"), h("div", "k", q.emoji || "❓"), h("div", "q", q.question), q.context ? h("div", "ctx", q.context) : null);
     var acts = h("div", "acts");
@@ -660,71 +737,61 @@ V.decision = function(d){
       h("div", null, w.answer || "Dory checks for a reply and updates this card.")); };
     if (was){ paintSt(was); Array.prototype.forEach.call(acts.children, function(x){ x.classList.toggle("on", x.textContent.indexOf(was.pick) === 0); }); }
     acts.addEventListener("click", function(ev){ var b = ev.target.closest(".opt"); if (!b) return; var pick = b.textContent.replace(/\s*💬\s*$/, ""); var w = {pick: pick, at: new Date().toISOString()}; DECS[q.question] = w; paintSt(w); });
-    box.append(acts, st); f.append(box);
+    box.append(acts, st); slides.push(box);
   });
-  a.append(f); return foot(a, d);
+  a.append(media(slides)); return foot(a, d);
 };
 V.changes = function(d){
   var a = head(d.tm, "What changed"), rows = d.rows || [];
-  if (!rows.length){ a.append(add(h("div", "chg"), add(h("div", "cr"), h("div", "nowv", "Nothing has changed from the plan.")))); return foot(a, d); }
+  if (!rows.length){ a.append(media([h("div", "nowv", "Nothing has changed from the plan.")])); return foot(a, d); }
   var open = rows.filter(function(r){ return (r.chips || []).some(function(c){ return c.ok === false; }); }).length;
   var slides = rows.map(function(r){ return add(h("div", "cr"), h("div", "when", r.when), r.was ? h("div", "was", r.was) : null, h("div", "nowv", r.now),
       r.src ? h("div", "src", r.src) : null,
       (r.chips || []).length ? add(h("div", "chips"), r.chips.map(function(c){ return h("span", "chip" + (c.ok === false ? " no" : ""), (c.ok === false ? "? " : "✓ ") + c.text); })) : null); });
-  var labels = rows.map(function(r){ var w = String(r.when || "").split("·"); return clean((w[1] || w[0]).trim()); });
   var flags = rows.map(function(r){ return (r.chips || []).some(function(c){ return c.ok === false; }); });
-  d = Object.assign({}, d, {caption: null});   // the summary line replaces the old "one row per thing" caption
-  a.append(deck(dsum([rows.length + (rows.length === 1 ? " change" : " changes"), open ? {bad: 1, text: open + " not done yet"} : "all handled"]), labels, slides, flags));
-  return foot(a, d);
+  a.append(media(slides, flags));
+  return foot(a, Object.assign({}, d, {caption: rows.length + (rows.length === 1 ? " change" : " changes") + " · " + (open ? open + " not done yet" : "all handled")}));
 };
 V.drives = function(d){
-  var a = head(d.tm, "Who drives"), t = h("table"), tr = h("tr"), past = (d.rows || []).filter(function(r){ return r.past; });
+  var a = head(d.tm, "Who drives"), t = h("table", "split"), tr = h("tr");
   tr.append(h("th")); (d.cols || []).forEach(function(c){ tr.append(h("th", null, c)); }); t.append(tr);
-  (d.rows || []).forEach(function(r){
-    var row = h("tr", r.past ? "past hide" : ""); row.append(h("td", "d", r.day));
+  (d.rows || []).filter(function(r){ return !r.past; }).forEach(function(r){
+    var row = h("tr"); row.append(h("td", "d", r.day));
     (r.cells || []).forEach(function(c){ row.append(h("td", (c.who ? "w-" + c.who : "") + (c.changed ? " chgd" : ""), c.text + (c.changed ? " 🔄" : ""))); });
     t.append(row);
   });
-  var more = null;
-  if (past.length){ more = h("button", "more", past[0].day + (past.length > 1 ? "–" + past[past.length - 1].day : "") + " done · show");
-    more.onclick = function(){ var hid = t.querySelector("tr.past.hide"); Array.prototype.forEach.call(t.querySelectorAll("tr.past"), function(x){ x.classList.toggle("hide", !hid); });
-      more.textContent = more.textContent.replace(hid ? "show" : "hide", hid ? "hide" : "show"); }; }
-  a.append(add(h("div", "drv"), add(h("div", "tally"), (d.tally || []).map(function(x){ return h("span", null, x); })), t, more));
+  a.append(media([add(h("div", "drv"), add(h("div", "tally"), (d.tally || []).map(function(x){ return h("span", null, x); })), t)]));
   return foot(a, d);
 };
 V.week = function(d){
-  var a = head(d.tm, "This week"), s = h("div", "stick"), df = null;
-  if ((d.different || []).length){ df = h("div", "diff");
-    d.different.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", x.day || ""), h("span", null, x.text || x))); }); }
+  var a = head(d.tm, "This week"), s = h("div", "tiles split");
   (d.stickers || []).forEach(function(x, i){
     var st = h("div", "st " + (x.state || "")); st.style.setProperty("--b", x.bg || "#EEF1F6"); st.style.setProperty("--tint", "var(--t" + (i % 5) + ")");
     add(st, h("div", "d", x.state === "today" ? "Today" : x.day), h("div", "e", x.emoji || "📅"), h("div", "t", x.title), x.sub ? h("div", "s", x.sub) : null);
     s.append(st);
   });
-  var days = add(h("div"), s, h("div", "hint", "‹ swipe for the rest of the week ›"));
-  a.append(days);
-  setTimeout(function(){ var t = s.querySelector(".today"); if (t) s.scrollLeft = t.offsetLeft - s.offsetLeft - 20; }, 80);
-  foot(a, d); if (!df) return a;
-  var b = head(d.tm, "Not the usual"); b.append(df); return [a, b];
+  a.append(media([add(h("div", "tw"), s)])); foot(a, d);
+  if (!(d.different || []).length) return a;
+  var df = h("div", "diff split");
+  d.different.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", x.day || ""), h("span", null, x.text || x))); });
+  var b = head(d.tm, "Not the usual"); b.append(media([add(h("div", "tw"), df)])); return [a, b];
 };
 V.nextweek = function(d){
-  var a = head(d.tm, "Next week"), nw = h("div", "nw " + (d.theme || "norm"));
-  nw.append(h("div", "big", d.title), d.sub ? h("div", "sub", d.sub) : "");
-  var cols = d.cols || [], rows = d.rows || [], opens = [], guesses = 0;
-  var slides = rows.map(function(r){
-    var sl = add(h("div", "nwd"), r.banner ? h("div", "bday", r.banner) : null);
+  var a = head(d.tm, "Next week"), cols = d.cols || [], rows = d.rows || [], opens = [], guesses = 0;
+  var days = rows.map(function(r){
+    var sl = add(h("div", "nwd nwc " + (d.theme || "norm")), h("div", "slh", clean(r.day)), r.banner ? h("div", "bday", r.banner) : null);
     (r.cells || []).forEach(function(c, i){
       if (c.cls === "alert") opens.push(clean(cols[i] + " " + r.day + ": " + c.text)); else if ((c.mark || "?") === "?") guesses++;
       sl.append(add(h("div", "nr"), h("div", "nn", cols[i] || ""), add(h("div", "c " + (c.cls || "")), clean(c.text) + " ", h("span", "qm", c.mark || "?")))); });
     return sl; });
-  var flags = rows.map(function(r){ return (r.cells || []).some(function(c){ return c.cls === "alert"; }); });
-  nw.append(deck(dsum([opens.length ? {bad: 1, text: opens.length === 1 ? "Open: " + opens[0] : opens.length + " open questions"} : "Nothing open", guesses ? guesses + " assumed (?)" : ""]),
-    rows.map(function(r){ return clean(r.day); }), slides, flags));
-  if (d.note) nw.append(h("div", "note", d.note));
-  a.append(nw); return foot(a, d);
+  var cover = add(h("div", "nwc cover " + (d.theme || "norm")), h("div", "big", d.title), d.sub ? h("div", "sub", d.sub) : null,
+    dsum([opens.length ? {bad: 1, text: opens.length === 1 ? "Open: " + opens[0] : opens.length + " open questions"} : "Nothing open", guesses ? guesses + " assumed (?)" : ""]),
+    d.note ? h("div", "note", d.note) : null);
+  var flags = [opens.length > 0].concat(rows.map(function(r){ return (r.cells || []).some(function(c){ return c.cls === "alert"; }); }));
+  a.append(media([cover].concat(days), flags)); return foot(a, d);
 };
 V.countdowns = function(d){
-  var a = head(d.tm, "Coming up"), s = h("div", "cds"), today = new Date(); today.setHours(0, 0, 0, 0);
+  var a = head(d.tm, "Coming up"), s = h("div", "tiles split"), today = new Date(); today.setHours(0, 0, 0, 0);
   var ci = 0;
   (d.items || []).forEach(function(x){
     var days = Math.round((new Date(x.date + "T00:00") - today) / 86400000); if (days < 0) return;
@@ -732,10 +799,10 @@ V.countdowns = function(d){
       h("div", "e", x.emoji || "📅"), h("div", "t", x.label), x.sub ? h("div", "s", x.sub) : null));
     s.lastChild.style.setProperty("--b", x.bg || "#EEF1F6"); s.lastChild.style.setProperty("--tint", "var(--t" + (ci++ % 5) + ")");
   });
-  a.append(s); return foot(a, d);
+  a.append(media([add(h("div", "tw"), s)])); return foot(a, d);
 };
 V.evening = function(d){
-  var a = head(d.tm || "8:00pm"), box = h("div", "fq eve");
+  var a = head(d.tm || "8:00pm", "Tonight"), box = h("div", "fq eve");
   add(box, h("div", "k", "🌙"), h("div", "q", d.question || "Did any plans change today?"), h("div", "ctx", d.context || "Anything decided in person that I wouldn't have seen."));
   var acts = h("div", "acts"), no = h("button", "opt", "No, all as planned"), yes = h("button", "opt", "Yes…");
   var ta = h("textarea", "hide"); ta.rows = 2; ta.placeholder = d.placeholder || "e.g. Pops took both girls this morning";
@@ -743,7 +810,7 @@ V.evening = function(d){
   no.onclick = async function(){ if (await record("dory-evening", "No changes today")){ done.textContent = "Thanks, noted: all as planned."; done.classList.remove("hide"); acts.classList.add("hide"); } };
   yes.onclick = function(){ ta.classList.remove("hide"); send.classList.remove("hide"); ta.focus(); };
   send.onclick = async function(){ var v = ta.value.trim(); if (!v) return; if (await record("dory-evening", v)){ done.textContent = "Got it. Dory sorts it into the plan and the drives log."; done.classList.remove("hide"); acts.classList.add("hide"); ta.classList.add("hide"); send.classList.add("hide"); } };
-  add(acts, no, yes); add(box, acts, ta, send, done); a.append(box);
+  add(acts, no, yes); add(box, acts, ta, send, done); a.append(media([box]));
   return foot(a, d);
 };
 
@@ -863,13 +930,14 @@ async function load(){
     var fn = V[kind]; if (!fn) return;              // a view the page doesn't know is never drawn
     if (!c.pinned && !headDone){ out.push(h("div", "feedhd", "Dory's posts · newest change first")); headDone = true; }
     try { var got = fn(c.data || {}), pid = "cards:dory/" + c.viewer + "/" + c.id;
-      if (Array.isArray(got)){ got.forEach(function(x, i){ var p2 = pid + (i ? "/" + i : ""); x.dataset.view = kind; x.prepend(sec(i ? "different" : kind, (c.data || {}).tm, ++num)); x.append(reacts(p2, mine[p2] || {})); out.push(x); }); return; }
+      if (Array.isArray(got)){ got.forEach(function(x, i){ var p2 = pid + (i ? "/" + i : ""); x.dataset.view = kind; x.prepend(sec(i ? "different" : kind, (c.data || {}).tm, ++num)); iconsUnder(x, reacts(p2, mine[p2] || {})); out.push(x); }); return; }
       var el = got;
-      if (el.classList.contains("post")){ el.dataset.view = kind; el.prepend(sec(kind, (c.data || {}).tm, ++num)); el.append(reacts(pid, mine[pid] || {})); }
+      if (el.classList.contains("post")){ el.dataset.view = kind; el.prepend(sec(kind, (c.data || {}).tm, ++num)); iconsUnder(el, reacts(pid, mine[pid] || {})); }
       else { var pst = el.querySelector(".post"); if (pst){ pst.prepend(sec(kind, "Updated " + ((c.data || {}).updated || ""), 0)); pst.append(reacts(pid, mine[pid] || {})); } }
       el.dataset.tab = TABOF[kind] || "today"; out.push(el); } catch (e) { out.push(h("div", "empty", "A card couldn't be drawn.")); }
   });
   feed.replaceChildren.apply(feed, out);
+  requestAnimationFrame(paginate); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ requestAnimationFrame(paginate); });
 }
 // Galaxy tabs (Priya 12/17: "I need more individual tabs, it's too much info in one tile"): one screen per tab.
 var TABOF = {today: "today", decision: "today", evening: "today", changes: "changes", week: "week", countdowns: "next", drives: "drives", nextweek: "next"};

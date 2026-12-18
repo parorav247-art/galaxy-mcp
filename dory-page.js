@@ -102,7 +102,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);-
 .who{display:flex;align-items:center;gap:10px}
 .face{width:38px;height:38px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:var(--e-face)}
 .wn{font-family:var(--display);font-weight:var(--wd);letter-spacing:var(--track);font-size:22px;line-height:1.05}.ws{font-size:13px;color:var(--muted)}
-.me{background:var(--s-me);--pc:var(--pc-me)}.cour{background:var(--s-co);--pc:var(--pc-co)}.vin{background:var(--s-vin);--pc:var(--pc-vin)}.pops{background:var(--s-pops);--pc:var(--pc-pops)}.pri{background:var(--s-me);--pc:var(--pc-me)}
+.arya{background:var(--t1);--pc:#D77A97}.raya{background:var(--t3);--pc:#5E9BD6}.me{background:var(--s-me);--pc:var(--pc-me)}.cour{background:var(--s-co);--pc:var(--pc-co)}.vin{background:var(--s-vin);--pc:var(--pc-vin)}.pops{background:var(--s-pops);--pc:var(--pc-pops)}.pri{background:var(--s-me);--pc:var(--pc-me)}
 .day{position:relative;margin:26px 0 6px 40px;height:300px;border-left:1px solid var(--day-line)}
 .hr{position:absolute;left:-42px;width:34px;text-align:right;font-size:10.5px;color:var(--muted);transform:translateY(-6px)}
 .colh{position:absolute;top:-17px;font:600 9.5px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
@@ -379,6 +379,9 @@ tr.hide{display:none}
 [data-look=studio] .dfr{font:400 17px/1.3 var(--display)}[data-look=studio] .dfd{font:italic 400 15px var(--display)}
 [data-look=spa] .diff{margin:0 18px 14px;border-radius:22px}
 
+.decst{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--since-bg);font-size:13.5px}.decst b{display:block;color:var(--since-ink);font-weight:600;margin-bottom:2px}
+[data-look=studio] .decst{border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+
 /* --- Spa (Priya 12/17): calm and airy. Light serif, soft sage + stone, rounded cards, lots of air, no emoji. --- */
 [data-look=spa]{--display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--body:"Avenir Next","Avenir",-apple-system,system-ui,sans-serif;--wd:300;--track:0;
  --radius:30px;--post-m:0 16px 18px}
@@ -634,7 +637,12 @@ V.decision = function(d){
       b.addEventListener("click", function(){ Array.prototype.forEach.call(acts.children, function(x){ x.classList.toggle("on", x === b); }); record("dory-decision", q.question + " → " + o.label); });
       acts.append(b);
     });
-    box.append(acts); f.append(box);
+    var was = DECS[q.question], st = h("div", "decst" + (was ? "" : " hide"));
+    var paintSt = function(w){ st.classList.remove("hide"); st.replaceChildren(h("b", null, (w.answer ? "✓ " : "") + "You picked " + w.pick + " · " + new Date(w.at).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"})),
+      h("div", null, w.answer || "Dory checks for a reply and updates this card.")); };
+    if (was){ paintSt(was); Array.prototype.forEach.call(acts.children, function(x){ x.classList.toggle("on", x.textContent.indexOf(was.pick) === 0); }); }
+    acts.addEventListener("click", function(ev){ var b = ev.target.closest(".opt"); if (!b) return; var pick = b.textContent.replace(/\s*💬\s*$/, ""); var w = {pick: pick, at: new Date().toISOString()}; DECS[q.question] = w; paintSt(w); });
+    box.append(acts, st); f.append(box);
   });
   a.append(f); return foot(a, d);
 };
@@ -721,7 +729,11 @@ V.evening = function(d){
 
 // Likes and comments (Priya 12/17: "you don't have like, not like or comments"). One row per tap in feed_responses;
 // the latest like/dislike/clear wins. A comment is a note to Dory, who reworks the card at its next update (no threads).
+var DECS = {};   // question -> your latest pick {value, at, answer}
 async function myReactions(){
+  var dr = await db.from("feed_responses").select("value,created_at,answer,answered_at").eq("action", "dory-decision").order("created_at", {ascending: true});
+  DECS = {}; (dr.data || []).forEach(function(x){ var i = String(x.value || "").lastIndexOf(" → "); if (i < 0) return;
+    DECS[x.value.slice(0, i)] = {pick: x.value.slice(i + 3), at: x.created_at, answer: x.answer}; });
   var out = {}, r = await db.from("feed_responses").select("post_id,action,value,created_at").like("post_id", "cards:%").order("created_at", {ascending: true});
   (r.data || []).forEach(function(x){ var o = out[x.post_id] = out[x.post_id] || {};
     if (x.action === "like" || x.action === "dislike" || x.action === "clear") o.react = x.action; else if (x.action === "comment") o.note = x.value; });

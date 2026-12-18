@@ -357,6 +357,28 @@ tr.hide{display:none}
 [data-look=studio] .rxb.on{color:var(--accent)}
 [data-look=spa] .rx{justify-content:center}[data-look=spa] .rxb{letter-spacing:.12em;text-transform:uppercase;font-size:11px;font-weight:400}
 
+/* ask */
+.askf{display:flex;gap:8px;margin:0 16px 14px}
+.askf input{flex:1;min-width:0;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px var(--body);padding:11px 16px}
+.askf button{border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:600 14px var(--body);padding:0 18px;cursor:pointer}
+.post.ask{padding:14px 16px}
+.askq{font-weight:600;font-size:15px}.askh{font:600 10.5px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+.aska{font-size:14.5px;padding:8px 0;border-top:1px solid var(--line)}.askh+.aska{border-top:0}
+.askw{font-size:13.5px;color:var(--muted);margin-top:6px}
+.post.ask .acts{padding:10px 0 0}
+[data-look=studio] .askf{margin:0 14px 18px}[data-look=studio] .askf input{border-radius:6px}[data-look=studio] .askf button{border-radius:6px;background:var(--ink);color:var(--bg);letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+[data-look=studio] .post.ask{padding:16px 18px}[data-look=studio] .askq{font:400 21px var(--display)}
+[data-look=spa] .askf{margin:0 18px 18px}[data-look=spa] .post.ask{text-align:center}
+
+/* what's different this week */
+.diff{margin:0 16px 12px;padding:12px 14px;border-radius:16px;background:var(--since-bg)}
+.dfh{font:600 10.5px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--since-ink);margin-bottom:4px}
+.dfr{display:grid;grid-template-columns:40px 1fr;gap:8px;padding:5px 0;font-size:14px;border-top:1px solid var(--line)}.dfh+.dfr{border-top:0}
+.dfd{font-weight:600;color:var(--muted)}
+[data-look=studio] .diff{margin:0 0 14px;border-radius:6px;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}[data-look=studio] .dfh{letter-spacing:.2em;color:var(--accent)}
+[data-look=studio] .dfr{font:400 17px/1.3 var(--display)}[data-look=studio] .dfd{font:italic 400 15px var(--display)}
+[data-look=spa] .diff{margin:0 18px 14px;border-radius:22px}
+
 /* --- Spa (Priya 12/17): calm and airy. Light serif, soft sage + stone, rounded cards, lots of air, no emoji. --- */
 [data-look=spa]{--display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--body:"Avenir Next","Avenir",-apple-system,system-ui,sans-serif;--wd:300;--track:0;
  --radius:30px;--post-m:0 16px 18px}
@@ -646,6 +668,8 @@ V.drives = function(d){
 };
 V.week = function(d){
   var a = head(d.tm, "This week"), s = h("div", "stick");
+  if ((d.different || []).length){ var df = add(h("div", "diff"), h("div", "dfh", "Not the usual this week"));
+    d.different.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", x.day || ""), h("span", null, x.text || x))); }); a.append(df); }
   (d.stickers || []).forEach(function(x, i){
     var st = h("div", "st " + (x.state || "")); st.style.setProperty("--b", x.bg || "#EEF1F6"); st.style.setProperty("--tint", "var(--t" + (i % 5) + ")");
     add(st, h("div", "d", x.state === "today" ? "Today" : x.day), h("div", "e", x.emoji || "📅"), h("div", "t", x.title), x.sub ? h("div", "s", x.sub) : null);
@@ -719,6 +743,62 @@ function reacts(pid, st){
     if (r.error){ alert("That didn't save: " + r.error.message); return; } st.note = v; ta.value = ""; box.classList.add("hide"); note.classList.remove("hide"); paint(); };
   paint(); add(box, ta, send); return add(h("div", "rxw"), add(bar, like, dis, com), box, note); }
 
+
+// ---- Ask (Priya 12/17): answer at once from the cards this person can already see; otherwise Dory answers at its next update.
+var CARDS = [];
+var DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+var SYN = {pickup: "pick", pickups: "pick", picks: "pick", picking: "pick", picked: "pick", dropoff: "drop", drops: "drop", dropping: "drop", dropped: "drop",
+  sunday: "sun", monday: "mon", tuesday: "tue", wednesday: "wed", thursday: "thu", friday: "fri", saturday: "sat", taking: "take", takes: "take", took: "take", driving: "drive", drives: "drive", drove: "drive"};
+var STOP = " a an the is are was were be do does did who what when where which how at on in to of for and or with i me my we our us you your it its this that there up off get gets got going go will would should can could has have had any from by about "; 
+function words(t){ var d = new Date(), out = [];
+  String(t || "").toLowerCase().replace(/drop-off/g, "drop").replace(/pick-up|pick up/g, "pick").split(/[^a-z0-9:]+/).forEach(function(w){
+    w = w.replace(/^:+|:+$/g, ""); if (!w || STOP.indexOf(" " + w + " ") >= 0) return;
+    if (w === "today") w = DAYS[d.getDay()]; else if (w === "tomorrow") w = DAYS[(d.getDay() + 1) % 7];
+    w = SYN[w] || w; if (w.length > 3 && w.slice(-1) === "s" && !SYN[w]) w = w.slice(0, -1); out.push(w); });
+  return out; }
+function facts(){ var out = [];
+  CARDS.forEach(function(c){ var d = c.data || {}, kind = String(c.view || "").split("·")[0];
+    if (kind === "drives") (d.rows || []).forEach(function(r){ out.push(r.day + " · " + (r.cells || []).map(function(x, i){ var col = (d.cols || [])[i] || ""; return (/pickup/i.test(col) ? "Pickups" : col + " drop-off") + ": " + x.text; }).join(" · ")); });
+    if (kind === "nextweek") (d.rows || []).forEach(function(r){ (r.cells || []).forEach(function(x, i){ out.push(r.day + " (next week) · " + ((d.cols || [])[i] || "") + ": " + x.text + (x.mark === "?" ? " (not settled)" : "")); }); if (r.banner) out.push(r.day + " (next week) · " + r.banner); });
+    if (kind === "changes") (d.rows || []).forEach(function(r){ out.push(r.when + ": " + (r.was ? "was " + r.was + ", now " : "") + r.now + (r.src ? " (" + r.src + ")" : "")); });
+    if (kind === "week") (d.different || []).forEach(function(x){ out.push((x.day || "") + " · not the usual: " + (x.text || x)); });
+    if (kind === "week") (d.stickers || []).forEach(function(x){ out.push(x.day + ": " + x.title + (x.sub ? " · " + x.sub : "")); });
+    if (kind === "countdowns") (d.items || []).forEach(function(x){ out.push(x.label + " · " + x.date + (x.sub ? " · " + x.sub : "")); });
+    if (kind === "decision") (d.questions || [d]).forEach(function(q){ out.push("Open question: " + q.question + (q.context ? " " + q.context : "")); });
+    if (kind === "today") (d.people || []).forEach(function(p){ (p.lines || []).forEach(function(l){ out.push("Today · " + p.name + " · " + l.t + " " + l.text); }); (p.summary || []).forEach(function(x){ out.push("Today · " + p.name + " · " + x.text); }); });
+  });
+  return out.map(clean); }
+function lookup(q){ var qw = words(q); if (!qw.length) return [];
+  var need = Math.max(1, Math.ceil(qw.length * 0.6));
+  return facts().map(function(f){ var fw = words(f), n = 0; qw.forEach(function(w){ if (fw.indexOf(w) >= 0) n++; }); return {f: f, n: n}; })
+    .filter(function(x){ return x.n >= need; }).sort(function(a, b){ return b.n - a.n; }).slice(0, 3).map(function(x){ return x.f; }); }
+async function saveQ(q, action, answer){ var row = {agent: "dory", page: "galaxy", action: action, value: q, asked_by: me.email.toLowerCase()};
+  if (answer){ row.answer = answer; row.answered_at = new Date().toISOString(); row.answered_by = "instant"; }
+  var r = await db.from("feed_responses").insert(row); if (r.error){ alert("That didn't send: " + r.error.message); return false; } return true; }
+var WAIT = "Dory answers here at its next update (6am, noon, 4pm or 8pm).";
+$("#askf").addEventListener("submit", async function(e){ e.preventDefault();
+  var q = $("#askq").value.trim(), box = $("#found"); if (!q || !me) return;
+  var hits = lookup(q), card = add(h("article", "post ask"), h("div", "askq", q));
+  if (hits.length){
+    card.append(h("div", "askh", "Found in the plan"));
+    hits.forEach(function(x){ card.append(h("div", "aska", x)); });
+    var ok = h("button", "opt", "That answers it"), no = h("button", "opt", "Not it, ask Dory");
+    ok.onclick = function(){ box.replaceChildren(); };
+    no.onclick = async function(){ if (await saveQ(q, "question")){ card.replaceChildren(h("div", "askq", q), h("div", "askw", "Asked. " + WAIT)); loadAnswers(); } };
+    card.append(add(h("div", "acts"), ok, no)); saveQ(q, "question-found", hits.join(" — "));
+  } else if (await saveQ(q, "question")){ card.append(h("div", "askw", "Nothing on your cards answers that yet. " + WAIT)); loadAnswers(); }
+  box.replaceChildren(card); $("#askq").value = ""; });
+async function loadAnswers(){ if (!me) return;
+  var r = await db.from("feed_responses").select("id,value,answer,answered_at,answered_by,created_at").eq("agent", "dory").eq("action", "question").order("created_at", {ascending: false}).limit(10);
+  var seen = {}; try { seen = JSON.parse(localStorage.getItem("galaxy-seen-answers") || "{}"); } catch (e) {}
+  var list = (r.data || []).filter(function(x){ return !seen[x.id] && (!x.answered_at || Date.now() - new Date(x.answered_at) < 3 * 864e5); });
+  $("#answers").replaceChildren.apply($("#answers"), list.map(function(x){
+    var c = add(h("article", "post ask"), h("div", "askq", "You asked: " + x.value));
+    if (x.answer){ c.append(h("div", "aska", "Dory: " + x.answer)); var got = h("button", "opt", "Got it");
+      got.onclick = function(){ seen[x.id] = 1; localStorage.setItem("galaxy-seen-answers", JSON.stringify(seen)); c.remove(); }; c.append(add(h("div", "acts"), got)); }
+    else c.append(h("div", "askw", WAIT));
+    return c; })); }
+
 async function record(action, value){
   var r = await db.from("feed_responses").insert({action: action, value: value, asked_by: me.email.toLowerCase()});
   if (r.error){ alert("That didn't save: " + r.error.message); return false; } return true;
@@ -742,7 +822,7 @@ async function load(){
   var r = await db.from("cards").select("id,viewer,view,pinned,data,changed_at").eq("agent", "dory").order("pinned", {ascending: false}).order("changed_at", {ascending: false});
   var feed = $("#feed");
   if (r.error){ feed.replaceChildren(h("div", "empty", "Couldn't load: " + r.error.message)); return; }
-  var rows = r.data || [], out = [];
+  var rows = r.data || [], out = []; CARDS = rows; loadAnswers();
   if (!rows.length){ feed.replaceChildren(h("div", "empty", "Nothing from Dory yet.")); return; }
   var headDone = false, num = 0; mast();
   rows.forEach(function(c){
@@ -761,7 +841,8 @@ async function show(session){
   me = session && session.user;
   $("#signin").classList.toggle("hide", !!me); $("#app").classList.toggle("hide", !me);
   if (me){ $("#who").textContent = me.email.split("@")[0]; await load();
-    db.channel("dory").on("postgres_changes", {event: "*", schema: "public", table: "cards", filter: "agent=eq.dory"}, function(){ load(); }).subscribe(); }
+    db.channel("dory").on("postgres_changes", {event: "*", schema: "public", table: "cards", filter: "agent=eq.dory"}, function(){ load(); })
+      .on("postgres_changes", {event: "*", schema: "public", table: "feed_responses"}, function(){ loadAnswers(); }).subscribe(); }
 }
 $("#f").addEventListener("submit", async function(e){
   e.preventDefault(); $("#msg").textContent = "Sending…";
@@ -783,7 +864,7 @@ export function doryPage(url, key) {
     + '<title>Galaxy</title><script>try{var R=document.documentElement;R.dataset.look=(localStorage.getItem("dory-look")||"playful").replace("editorial","studio");R.dataset.mode=localStorage.getItem("dory-mode")||"light"}catch(e){}</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/300-italic.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/400-italic.css"><style>' + CSS + '</style></head><body>'
     + '<div id="signin" class="signin hide"><div style="font-size:54px">🌌</div><h1>Galaxy</h1><p>The family, the day and the week.</p>'
     + '<form id="f"><input id="email" type="email" autocomplete="email" placeholder="Your email" required><button>Email me a sign-in link</button></form><p id="msg"></p></div>'
-    + '<div id="app" class="wrap hide"><div class="top"><b>galaxy</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button><button id="aa" class="aa" title="Look">Aa</button></div><div id="themes" class="themes hide"></div><div id="mast" class="mast"></div><div id="feed"></div></div>'
+    + '<div id="app" class="wrap hide"><div class="top"><b>galaxy</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button><button id="aa" class="aa" title="Look">Aa</button></div><div id="themes" class="themes hide"></div><div id="mast" class="mast"></div><form id="askf" class="askf"><input id="askq" autocomplete="off" placeholder="Ask Galaxy, e.g. who picks up Arya Friday?"><button>Ask</button></form><div id="found"></div><div id="answers"></div><div id="feed"></div></div>'
     + '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>'
     + '<script>var CFG = ' + cfg + ';\n' + CLIENT + '</script></body></html>';
 }

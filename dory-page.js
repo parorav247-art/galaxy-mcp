@@ -560,6 +560,17 @@ function ahead(list){ var td = new Date().getDay(), today = ymd(new Date()), wra
   return (list || []).filter(function(x){ if (x && x.state === "past") return false; if (x && x.date) return x.date >= today;
     var i = DOW.indexOf(String((x && x.day) || "").slice(0, 3)); if (i < 0) return true;
     if (prev >= 0 && i < prev) wrap = true; prev = i; return wrap || i >= td; }); }
+// Dates on every day (Priya 12/19: "Activities need dates not just Monday Tuesday etc"): "Mon 21", or "Sat Jan 9" outside this month.
+var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function dlab(day, date){ day = String(day || ""); if (!date || /\d/.test(day)) return day;
+  var d = new Date(date + "T12:00"), now = new Date(); if (isNaN(d)) return day;
+  return DOW[d.getDay()] + " " + (d.getMonth() === now.getMonth() ? "" : MON[d.getMonth()] + " ") + d.getDate(); }
+function addDays(d, n){ var x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + n); return x; }
+// Gives day-name items a date: this week (Sun–Sat) in list order; a smaller weekday after a bigger one = next week.
+function dated(list){ var base = addDays(new Date(), -new Date().getDay()), wk = 0, prev = -1;
+  return (list || []).map(function(x){ if (!x || typeof x !== "object" || x.date) return x;
+    var i = DOW.indexOf(String(x.day || "").slice(0, 3)); if (i < 0) return x;
+    if (prev >= 0 && i < prev) wk += 7; prev = i; return Object.assign({}, x, {date: ymd(addDays(base, wk + i))}); }); }
 function hasAhead(kind, d){ var today = ymd(new Date());
   if (kind === "countdowns") return (d.items || []).some(function(x){ return x.date >= today; });
   if (kind === "drives") return (d.rows || []).some(function(r){ return !r.past; });
@@ -670,7 +681,7 @@ V.changes = function(d){
   var a = head(d.tm, "What changed"), today0 = ymd(new Date()), rows = (d.rows || []).filter(function(r){ return !r.date || r.date >= today0; });
   if (!rows.length){ a.append(add(h("div", "chg"), add(h("div", "cr"), h("div", "nowv", "Nothing has changed from the plan.")))); return foot(a, d); }
   var open = rows.filter(function(r){ return (r.chips || []).some(function(c){ return c.ok === false; }); }).length;
-  var slides = rows.map(function(r){ return add(h("div", "cr"), h("div", "when", r.when), r.was ? h("div", "was", r.was) : null, h("div", "nowv", r.now),
+  var slides = rows.map(function(r){ var w0 = String(r.when || "").split("·"); return add(h("div", "cr"), h("div", "when", r.date && w0.length > 1 ? dlab(w0[0].trim(), r.date) + " · " + w0.slice(1).join("·").trim() : r.when), r.was ? h("div", "was", r.was) : null, h("div", "nowv", r.now),
       r.src ? h("div", "src", r.src) : null,
       (r.chips || []).length ? add(h("div", "chips"), r.chips.map(function(c){ return h("span", "chip" + (c.ok === false ? " no" : ""), (c.ok === false ? "? " : "✓ ") + c.text); })) : null); });
   var labels = rows.map(function(r){ var w = String(r.when || "").split("·"); return clean((w[1] || w[0]).trim()); });
@@ -680,10 +691,10 @@ V.changes = function(d){
   return foot(a, d);
 };
 V.drives = function(d){
-  var a = head(d.tm, "Who drives"), t = h("table"), tr = h("tr"), past = (d.rows || []).filter(function(r){ return r.past; });
+  d = Object.assign({}, d, {rows: dated(d.rows)}); var a = head(d.tm, "Who drives"), t = h("table"), tr = h("tr"), past = (d.rows || []).filter(function(r){ return r.past; });
   tr.append(h("th")); (d.cols || []).forEach(function(c){ tr.append(h("th", null, c)); }); t.append(tr);
   (d.rows || []).forEach(function(r){
-    var row = h("tr", r.past ? "past hide" : ""); row.append(h("td", "d", r.day));
+    var row = h("tr", r.past ? "past hide" : ""); row.append(h("td", "d", dlab(r.day, r.date)));
     (r.cells || []).forEach(function(c){ row.append(h("td", (c.who ? "w-" + c.who : "") + (c.changed ? " chgd" : ""), c.text + (c.changed ? " 🔄" : ""))); });
     t.append(row);
   });
@@ -696,12 +707,12 @@ V.drives = function(d){
 };
 V.week = function(d){
   var a = head(d.tm, "This week"), s = h("div", "stick");
-  var diff = ahead(d.different), stk = ahead(d.stickers);
+  var diff = ahead(dated(d.different)), stk = ahead(dated(d.stickers));
   if (diff.length){ var df = add(h("div", "diff"), h("div", "dfh", "Not the usual this week"));
-    diff.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", x.day || ""), h("span", null, x.text || x))); }); a.append(df); }
+    diff.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", dlab(x.day, x.date)), h("span", null, x.text || x))); }); a.append(df); }
   stk.forEach(function(x, i){
     var st = h("div", "st " + (x.state || "")); st.style.setProperty("--b", x.bg || "#EEF1F6"); st.style.setProperty("--tint", "var(--t" + (i % 5) + ")");
-    add(st, h("div", "d", x.state === "today" ? "Today" : x.day), h("div", "e", x.emoji || "📅"), h("div", "t", x.title), x.sub ? h("div", "s", x.sub) : null);
+    add(st, h("div", "d", x.state === "today" ? "Today · " + dlab(x.day, x.date) : dlab(x.day, x.date)), h("div", "e", x.emoji || "📅"), h("div", "t", x.title), x.sub ? h("div", "s", x.sub) : null);
     s.append(st);
   });
   a.append(s, stk.length > 2 ? h("div", "hint", "‹ swipe for the rest of the week ›") : null);
@@ -720,7 +731,8 @@ V.nextweek = function(d){
     return sl; });
   var flags = rows.map(function(r){ return (r.cells || []).some(function(c){ return c.cls === "alert"; }); });
   nw.append(deck(dsum([opens.length ? {bad: 1, text: opens.length === 1 ? "Open: " + opens[0] : opens.length + " open questions"} : "Nothing open", guesses ? guesses + " assumed (?)" : ""]),
-    rows.map(function(r){ return clean(r.day); }), slides, flags));
+    rows.map(function(r){ var i = DOW.indexOf(String(r.day || "").slice(0, 3)), t = new Date().getDay(), mon = addDays(new Date(), (8 - t) % 7 || 7);
+      return clean(r.date ? dlab(r.day, r.date) : i < 0 ? r.day : dlab(String(r.day).slice(0, 3), ymd(addDays(mon, (i + 6) % 7)))); }), slides, flags));
   if (d.note) nw.append(h("div", "note", d.note));
   a.append(nw); return foot(a, d);
 };
@@ -730,7 +742,7 @@ V.countdowns = function(d){
   (d.items || []).forEach(function(x){
     var days = Math.round((new Date(x.date + "T00:00") - today) / 86400000); if (days < 0) return;
     s.append(add(h("div", "cd"), h("div", "n", days === 0 ? "🎉" : String(days)), h("div", "u", days === 0 ? "today" : days === 1 ? "day" : "days"),
-      h("div", "e", x.emoji || "📅"), h("div", "t", x.label), x.sub ? h("div", "s", x.sub) : null));
+      h("div", "e", x.emoji || "📅"), h("div", "t", x.label), h("div", "s", dlab("x", x.date) + (x.sub ? " · " + x.sub : ""))));
     s.lastChild.style.setProperty("--b", x.bg || "#EEF1F6"); s.lastChild.style.setProperty("--tint", "var(--t" + (ci++ % 5) + ")");
   });
   a.append(s); return foot(a, d);

@@ -329,7 +329,9 @@ body{font-variant-numeric:tabular-nums}
 .nwd .bday{margin:0 0 8px}
 .nr{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;padding:4px 0}
 .nn{font:600 10px var(--body);letter-spacing:.08em;text-transform:uppercase;opacity:.65}
-.nr .c{border-radius:8px;padding:7px 9px;background:var(--cell);font-size:13px}
+.nr .c{border-radius:8px;padding:7px 9px;background:var(--cell);color:var(--ink);font-size:13px}
+.nr .c.home{background:var(--home);color:var(--home-ink)}.nr .c.kids{background:var(--kids);color:var(--kids-ink)}.nr .c.party{background:var(--party);color:var(--party-ink)}
+.nw .deck .slide{flex-basis:100%}
 .more{margin-top:6px;border:0;background:none;color:var(--muted);font:500 12px var(--body);cursor:pointer;padding:4px 2px}
 tr.hide{display:none}
 .tally{margin:0 0 6px}
@@ -352,7 +354,8 @@ tr.hide{display:none}
 .rxb.on{color:var(--alarm);font-weight:600}
 .rxc{padding:0 16px 12px}.rxc textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px var(--body);padding:10px}
 .rxc .opt{margin-top:8px}
-.rxn{padding:0 16px 12px;font-size:13px;color:var(--muted);font-style:italic;white-space:pre-line}
+.rxn{padding:0 16px 12px;font-size:13px;color:var(--muted);white-space:pre-line}.rxn .gotit{margin-top:8px;display:block}
+.replied{margin:8px 16px 0;padding:10px 14px;border-radius:14px;background:var(--since-bg);font-size:14px}.replied .rpl{display:block;border:0;background:none;padding:4px 0;font:500 14px var(--body);color:var(--ink);text-align:left;cursor:pointer}
 [data-look=studio] .rx,[data-look=studio] .rxc,[data-look=studio] .rxn{padding-left:0;padding-right:0}
 [data-look=studio] .rxb{font:600 10.5px var(--body);letter-spacing:.16em;text-transform:uppercase;padding:10px 12px 4px 0}
 [data-look=studio] .rxb.on{color:var(--accent)}
@@ -549,6 +552,21 @@ function clean(t){ if (LOOK === "playful" || typeof t !== "string") return t;
   return t.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, "").replace(/\s{2,}/g, " ").replace(/^[\s·]+|[\s·]+$/g, "").replace(/·\s*·/g, "·"); }
 function h(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = clean(String(text)); return e; }
 function add(p){ for (var i = 1; i < arguments.length; i++){ var c = arguments[i]; if (c == null || c === false) continue; if (Array.isArray(c)) c.forEach(function(x){ if (x) p.append(typeof x === "string" ? clean(x) : x); }); else p.append(typeof c === "string" ? clean(c) : c); } return p; }
+// Only what's ahead (Priya 12/19: "If there's no upcoming stuff cards should disappear"; "still showing the past week").
+var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function ymd(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+// Keeps items from today on: by x.date when it has one, else by day name in list order (a smaller weekday after a bigger one = next week).
+function ahead(list){ var td = new Date().getDay(), today = ymd(new Date()), wrap = false, prev = -1;
+  return (list || []).filter(function(x){ if (x && x.state === "past") return false; if (x && x.date) return x.date >= today;
+    var i = DOW.indexOf(String((x && x.day) || "").slice(0, 3)); if (i < 0) return true;
+    if (prev >= 0 && i < prev) wrap = true; prev = i; return wrap || i >= td; }); }
+function hasAhead(kind, d){ var today = ymd(new Date());
+  if (kind === "countdowns") return (d.items || []).some(function(x){ return x.date >= today; });
+  if (kind === "drives") return (d.rows || []).some(function(r){ return !r.past; });
+  if (kind === "changes") return !!(d.adjusted || d.settled) || (d.rows || []).some(function(r){ return !r.date || r.date >= today; });
+  if (kind === "week") return ahead(d.stickers).length > 0 || ahead(d.different).length > 0;
+  if (kind === "nextweek") return (d.rows || []).length > 0;
+  return true; }
 function mins(t){ var a = String(t).split(":"); return (+a[0]) * 60 + (+(a[1] || 0)); }
 var D0 = 7 * 60, D1 = 19 * 60;                       // the day runs 7am to 7pm on every timeline
 function pct(t){ return Math.max(0, Math.min(100, (mins(t) - D0) / (D1 - D0) * 100)); }
@@ -649,7 +667,7 @@ V.decision = function(d){
   a.append(f); return foot(a, d);
 };
 V.changes = function(d){
-  var a = head(d.tm, "What changed"), rows = d.rows || [];
+  var a = head(d.tm, "What changed"), today0 = ymd(new Date()), rows = (d.rows || []).filter(function(r){ return !r.date || r.date >= today0; });
   if (!rows.length){ a.append(add(h("div", "chg"), add(h("div", "cr"), h("div", "nowv", "Nothing has changed from the plan.")))); return foot(a, d); }
   var open = rows.filter(function(r){ return (r.chips || []).some(function(c){ return c.ok === false; }); }).length;
   var slides = rows.map(function(r){ return add(h("div", "cr"), h("div", "when", r.when), r.was ? h("div", "was", r.was) : null, h("div", "nowv", r.now),
@@ -678,14 +696,15 @@ V.drives = function(d){
 };
 V.week = function(d){
   var a = head(d.tm, "This week"), s = h("div", "stick");
-  if ((d.different || []).length){ var df = add(h("div", "diff"), h("div", "dfh", "Not the usual this week"));
-    d.different.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", x.day || ""), h("span", null, x.text || x))); }); a.append(df); }
-  (d.stickers || []).forEach(function(x, i){
+  var diff = ahead(d.different), stk = ahead(d.stickers);
+  if (diff.length){ var df = add(h("div", "diff"), h("div", "dfh", "Not the usual this week"));
+    diff.forEach(function(x){ df.append(add(h("div", "dfr"), h("span", "dfd", x.day || ""), h("span", null, x.text || x))); }); a.append(df); }
+  stk.forEach(function(x, i){
     var st = h("div", "st " + (x.state || "")); st.style.setProperty("--b", x.bg || "#EEF1F6"); st.style.setProperty("--tint", "var(--t" + (i % 5) + ")");
     add(st, h("div", "d", x.state === "today" ? "Today" : x.day), h("div", "e", x.emoji || "📅"), h("div", "t", x.title), x.sub ? h("div", "s", x.sub) : null);
     s.append(st);
   });
-  a.append(s, h("div", "hint", "‹ swipe for the rest of the week ›"));
+  a.append(s, stk.length > 2 ? h("div", "hint", "‹ swipe for the rest of the week ›") : null);
   setTimeout(function(){ var t = s.querySelector(".today"); if (t) s.scrollLeft = t.offsetLeft - s.offsetLeft - 160; }, 50);
   return foot(a, d);
 };
@@ -736,17 +755,30 @@ async function myReactions(){
   var dr = await db.from("feed_responses").select("value,created_at,answer,answered_at").eq("action", "dory-decision").order("created_at", {ascending: true});
   DECS = {}; (dr.data || []).forEach(function(x){ var i = String(x.value || "").lastIndexOf(" → "); if (i < 0) return;
     DECS[x.value.slice(0, i)] = {pick: x.value.slice(i + 3), at: x.created_at, answer: x.answer}; });
-  var out = {}, r = await db.from("feed_responses").select("post_id,action,value,answer,created_at").like("post_id", "cards:%").order("created_at", {ascending: true});
+  var out = {}, r = await db.from("feed_responses").select("post_id,action,value,answer,answered_at,created_at").like("post_id", "cards:%").order("created_at", {ascending: true});
   (r.data || []).forEach(function(x){ var o = out[x.post_id] = out[x.post_id] || {};
-    if (x.action === "like" || x.action === "dislike" || x.action === "clear") o.react = x.action; else if (x.action === "comment"){ o.note = x.value; o.reply = x.answer || ""; } });
+    if (x.action === "like" || x.action === "dislike" || x.action === "clear") o.react = x.action; else if (x.action === "comment"){ o.note = x.value; o.reply = x.answer || ""; o.at = x.answered_at || ""; } });
   return out; }
-function reacts(pid, st){
+// A note to Dory has three states (Priya 12/19: old comments stayed "even though done" with "no next action"):
+// sent -> says when Dory reads it; answered -> Dory's answer + "Got it", and a banner at the top until she taps it;
+// seen (or 8 hours old: the card itself already shows the change) -> gone from the card.
+var SEEN = {}; try { SEEN = JSON.parse(localStorage.getItem("dory-seen-notes") || "{}"); } catch (e) {}
+var UNSEEN = [];
+function noteState(st, pid){ if (!st.note) return "none"; if (!st.reply) return "sent";
+  if (SEEN[pid] === st.at || (st.at && Date.now() - new Date(st.at) > 8 * 36e5)) return "done"; return "answered"; }
+function reacts(pid, st, label){
   var bar = h("div", "rx"), like = h("button", "rxb"), dis = h("button", "rxb"), com = h("button", "rxb");
   var box = h("div", "rxc hide"), ta = h("textarea"), send = h("button", "opt", "Send to Dory"), note = h("div", "rxn" + (st.note ? "" : " hide"));
   ta.rows = 2; ta.placeholder = "What should change on this card?";
   var paint = function(){ like.textContent = st.react === "like" ? "♥ Liked" : "♡ Like"; dis.textContent = st.react === "dislike" ? "Not for me ✓" : "Not for me";
     like.classList.toggle("on", st.react === "like"); dis.classList.toggle("on", st.react === "dislike"); com.textContent = "Comment";
-    if (st.note) note.textContent = "Your note: " + st.note + (st.reply ? "\nDory: " + st.reply : " · Dory answers here at its next update (6am, noon, 4pm or 8pm)."); };
+    var ns = noteState(st, pid); note.classList.toggle("hide", ns === "none" || ns === "done"); note.replaceChildren();
+    if (ns === "sent") note.append(h("span", null, "📨 Sent to Dory: \u201c" + st.note + "\u201d\nDory reads notes every 10 minutes (7am–9pm) and answers here."));
+    if (ns === "answered"){ var ok = h("button", "opt gotit", "Got it");
+      ok.onclick = function(){ SEEN[pid] = st.at; try { localStorage.setItem("dory-seen-notes", JSON.stringify(SEEN)); } catch (e) {}
+        paint(); var b = document.getElementById("dory-replied-" + pid); if (b) b.remove(); var bb = document.querySelector(".replied"); if (bb && !bb.querySelector(".rpl")) bb.remove(); };
+      note.append(h("span", null, "You: \u201c" + st.note + "\u201d\n✓ Dory: " + st.reply), ok); } };
+  if (noteState(st, pid) === "answered") UNSEEN.push({pid: pid, label: label || "a card", el: note});
   var tap = async function(kind){ var next = st.react === kind ? "clear" : kind;
     var r = await db.from("feed_responses").insert({post_id: pid, agent: "dory", page: "galaxy", action: next, value: null, asked_by: me.email.toLowerCase()});
     if (r.error){ alert("That didn't save: " + r.error.message); return; } st.react = next; paint(); };
@@ -754,7 +786,7 @@ function reacts(pid, st){
   com.onclick = function(){ box.classList.toggle("hide"); if (!box.classList.contains("hide")) ta.focus(); };
   send.onclick = async function(){ var v = ta.value.trim(); if (!v) return;
     var r = await db.from("feed_responses").insert({post_id: pid, agent: "dory", page: "galaxy", action: "comment", value: v, asked_by: me.email.toLowerCase()});
-    if (r.error){ alert("That didn't save: " + r.error.message); return; } st.note = v; st.reply = ""; ta.value = ""; box.classList.add("hide"); note.classList.remove("hide"); paint(); };
+    if (r.error){ alert("That didn't save: " + r.error.message); return; } st.note = v; st.reply = ""; st.at = ""; ta.value = ""; box.classList.add("hide"); note.classList.remove("hide"); paint(); };
   paint(); add(box, ta, send); return add(h("div", "rxw"), add(bar, like, dis, com), box, note); }
 
 
@@ -839,15 +871,22 @@ async function load(){
   var rows = r.data || [], out = []; CARDS = rows; loadAnswers();
   if (!rows.length){ feed.replaceChildren(h("div", "empty", "Nothing from Dory yet.")); return; }
   var headDone = false, num = 0; mast();
+  UNSEEN = [];
+  rows = rows.filter(function(c){ return hasAhead(String(c.view || "").split("·")[0], c.data || {}); });
+  var wd = new Date().getDay(); if (wd === 0 || wd === 6){ var nx = rows.filter(function(c){ return /^nextweek/.test(c.view); });   // weekend: next week leads
+    rows = rows.filter(function(c){ return c.pinned; }).concat(nx, rows.filter(function(c){ return !c.pinned && !/^nextweek/.test(c.view); })); }
   rows.forEach(function(c){
     var kind = String(c.view || "").split("·")[0];
     var fn = V[kind]; if (!fn) return;              // a view the page doesn't know is never drawn
     if (!c.pinned && !headDone){ out.push(h("div", "feedhd", "Dory's posts · newest change first")); headDone = true; }
     try { var el = fn(c.data || {}), pid = "cards:dory/" + c.viewer + "/" + c.id;
-      if (el.classList.contains("post")){ el.dataset.view = kind; el.prepend(sec(kind, (c.data || {}).tm, ++num)); el.append(reacts(pid, mine[pid] || {})); }
-      else { var pst = el.querySelector(".post"); if (pst){ pst.prepend(sec(kind, "Updated " + ((c.data || {}).updated || ""), 0)); pst.append(reacts(pid, mine[pid] || {})); } }
+      if (el.classList.contains("post")){ el.dataset.view = kind; el.prepend(sec(kind, (c.data || {}).tm, ++num)); el.append(reacts(pid, mine[pid] || {}, NAMES[kind])); }
+      else { var pst = el.querySelector(".post"); if (pst){ pst.prepend(sec(kind, "Updated " + ((c.data || {}).updated || ""), 0)); pst.append(reacts(pid, mine[pid] || {}, NAMES[kind])); } }
       out.push(el); } catch (e) { out.push(h("div", "empty", "A card couldn't be drawn.")); }
   });
+  if (UNSEEN.length){ var bn = add(h("div", "replied"), h("b", null, "🐠 Dory answered " + (UNSEEN.length === 1 ? "your note" : UNSEEN.length + " of your notes")));
+    UNSEEN.forEach(function(u){ var b = h("button", "rpl", "→ on " + u.label); b.id = "dory-replied-" + u.pid; b.onclick = function(){ u.el.scrollIntoView({behavior: "smooth", block: "center"}); }; bn.append(b); });
+    out.unshift(bn); }
   feed.replaceChildren.apply(feed, out);
 }
 
